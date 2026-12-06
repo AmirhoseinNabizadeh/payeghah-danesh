@@ -3,6 +3,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { handle } from './lib/site.mjs';
 import { openStore } from './lib/store.mjs';
+import { maxArticleMediaBytes } from './lib/media.mjs';
 
 const production = process.env.KNOWLEDGE_HOSTED === '1';
 const directory = resolve(process.env.KNOWLEDGE_DATA_DIR || '.data');
@@ -20,7 +21,7 @@ function send(response, status, message) {
   response.end(message);
 }
 
-async function receiveBody(request) {
+async function receiveBody(request, limit) {
   if (Number(request.headers['content-length']) > limit) return null;
   const chunks = [];
   let bytes = 0;
@@ -40,7 +41,8 @@ createServer(async (incoming, outgoing) => {
     const url = new URL(protocol + '://' + incoming.headers.host + incoming.url);
     const options = { method: incoming.method, headers: incoming.headers };
     if (!['GET', 'HEAD'].includes(incoming.method)) {
-      options.body = await receiveBody(incoming);
+      const multipart = incoming.headers['content-type']?.startsWith('multipart/form-data;');
+      options.body = await receiveBody(incoming, multipart ? maxArticleMediaBytes + limit : limit);
       if (options.body === null) return send(outgoing, 413, 'متن درخواست از حد مجاز بزرگ‌تر است.');
     }
 

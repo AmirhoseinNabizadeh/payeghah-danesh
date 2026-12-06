@@ -69,3 +69,51 @@ test('imported article dates determine order and survive retries and edits', asy
   assert.deepEqual(articles.map(item => item.publishedAt), [newDate, oldDate]);
   assert.equal(articles[1].title, 'اصلاح متن');
 });
+
+test('direct article pages render readable Markdown, media, and a real not-found status', async () => {
+  const store = openStore(':memory:');
+  const id = randomUUID();
+  const body = '## بخش اول\n\nمتن **پررنگ** و [منبع](https://example.com/)\n\n## بخش دوم\n\n<script>ignored</script>';
+  const media = [
+    { kind: 'audio', url: 'https://example.com/episode.mp3', label: 'نسخهٔ صوتی' },
+    { kind: 'video', url: 'https://youtu.be/aqz-KE-bpKQ', label: 'ویدیو' },
+    { kind: 'link', url: 'https://example.com/source', label: 'پیوند تکمیلی' },
+  ];
+  assert.equal((await visit(store, '/api/articles/' + id, 'POST', { ...article, body, media })).status, 200);
+  const home = await (await visit(store, '/')).text();
+  assert.ok(home.includes('/article/' + id));
+  const page = await visit(store, '/article/' + id);
+  assert.equal(page.status, 200);
+  const content = await page.text();
+  assert.match(content, /<h1>مقالهٔ آزمایشی<\/h1>/);
+  assert.match(content, /<h2 id="section-1">بخش اول<\/h2>/);
+  assert.match(content, /<strong>پررنگ<\/strong>/);
+  assert.match(content, /<audio src="https:\/\/example\.com\/episode\.mp3"/);
+  assert.match(content, /youtube-nocookie\.com\/embed\/aqz-KE-bpKQ/);
+  assert.match(content, /href="https:\/\/example\.com\/source"/);
+  assert.doesNotMatch(content, /<script>ignored<\/script>/);
+  assert.equal((await visit(store, '/article/' + randomUUID())).status, 404);
+});
+
+test('multipart uploads stay with the article, serve byte ranges, and are removed with it', async () => {
+  const store = openStore(':memory:');
+  const id = randomUUID();
+  const path = '/api/articles/' + id;
+  const form = new FormData();
+  const data = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0Z8AAAAASUVORK5CYII=', 'base64');
+  form.append('article', JSON.stringify({ ...article, media: [{ kind: 'image', label: 'توضیح عکس' }] }));
+  form.append('file-0', new File([data], 'photo.png', { type: 'image/png' }));
+  assert.equal((await handle(new Request(origin + path, { method: 'POST', body: form }), store)).status, 200);
+  const saved = (await (await visit(store, path)).json()).article;
+  const mediaPath = '/media/' + saved.media[0].fileId;
+  const file = await visit(store, mediaPath, 'GET', undefined, { Range: 'bytes=0-7' });
+  assert.equal(file.status, 206);
+  assert.equal(file.headers.get('Content-Type'), 'image/png');
+  assert.deepEqual(Buffer.from(await file.arrayBuffer()), data.subarray(0, 8));
+  assert.equal((await visit(store, path, 'PUT', { ...article, title: 'عنوان جدید' })).status, 200);
+  assert.deepEqual((await (await visit(store, path)).json()).article.media, saved.media);
+  const other = '/api/articles/' + randomUUID();
+  assert.equal((await visit(store, other, 'POST', { ...article, media: saved.media })).status, 400);
+  assert.equal((await visit(store, path, 'DELETE')).status, 200);
+  assert.equal((await visit(store, mediaPath)).status, 404);
+});

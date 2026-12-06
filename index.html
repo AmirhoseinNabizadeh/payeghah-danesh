@@ -3,211 +3,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="پایگاه دانش، خانه‌ای برای انتشار و خواندن مقاله‌ها.">
-  <meta name="theme-color" content="#faf5f4">
-  <title>پایگاه دانش</title>
-  <style>
-    :root {
-      color-scheme: light;
-      --paper: #faf5f4;
-      --ink: #31151f;
-      --muted: #6d4d59;
-      --line: #e4d3d9;
-      --burgundy: #702542;
-      --gold: #f5d992;
-      font: 16px/1.8 Tahoma, 'Segoe UI', sans-serif;
-      background: var(--paper);
-      color: var(--ink);
-    }
-    *, *::before, *::after { box-sizing: border-box; }
-    body, h1, h2, h3, p { margin: 0; }
-    button, input, textarea { font: inherit; }
-    button { cursor: pointer; }
-    a { color: inherit; }
-    [hidden] { display: none !important; }
-    :focus-visible { outline: 3px solid #aa496b; outline-offset: 4px; }
-    .wrap { width: min(100% - 80px, 1120px); margin-inline: auto; }
-    .top { border-block-end: 1px solid var(--line); }
-    .top .wrap { min-height: 83px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-    .brand { display: inline-flex; gap: 11px; align-items: center; text-decoration: none; font-size: 1.27rem; font-weight: 800; }
-    .mark { position: relative; width: 35px; height: 35px; border-radius: 10px 10px 3px 10px; background: var(--burgundy); }
-    .mark::before { content: ''; position: absolute; inset: 9px 10px 8px; background: var(--gold); border-radius: 2px 8px 2px 2px; }
-    .mark::after { content: ''; position: absolute; inset: 18px 13px auto 13px; height: 2px; background: var(--burgundy); box-shadow: 0 4px var(--burgundy); }
-    .button { border: 1px solid transparent; border-radius: 9px; background: var(--burgundy); color: white; font-size: .9rem; font-weight: 700; min-height: 43px; padding: 6px 15px; }
-    .button:hover { background: #51192e; }
-    .button[disabled] { opacity: .58; cursor: wait; }
-    .button.secondary { background: transparent; color: var(--burgundy); border-color: var(--line); }
-    .button.secondary:hover { background: #f1e3e7; }
-    .button.danger { background: #8d2926; }
-    .button.danger:hover { background: #68201e; }
-    .add::before { content: '+'; display: inline-block; margin-inline-end: 8px; color: var(--gold); font-size: 1.15rem; line-height: 1; }
-    main { padding-block-start: 53px; }
-    h1 { font-size: clamp(2.6rem, 7vw, 4.65rem); line-height: 1.24; letter-spacing: -.06em; margin-inline-start: -3px; margin-block-end: 29px; }
-    .feature {
-      position: relative; display: grid; overflow: hidden; isolation: isolate;
-      grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr);
-      min-height: 335px; background: #54182e; color: #fff; border-radius: 22px;
-    }
-    .feature-copy { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 43px 46px; }
-    .label { font-size: .88rem; font-weight: 700; color: var(--gold); display: inline-flex; align-items: center; gap: 8px; }
-    .label::before { content: ''; width: 16px; height: 2px; background: currentColor; }
-    .feature h2 { font-size: clamp(1.7rem, 4vw, 3rem); max-inline-size: 18ch; margin-block-start: 11px; line-height: 1.46; overflow-wrap: anywhere; }
-    .feature-meta { color: #e1bcca; font-size: .88rem; margin-block-start: 10px; }
-    .feature p:not(.feature-meta) { color: #f5e3eb; margin-block: 13px 22px; max-inline-size: 50ch; overflow-wrap: anywhere; }
-    .read {
-      display: inline-flex; align-items: center; justify-content: center;
-      text-decoration: none; font-size: .9rem; font-weight: 800; min-height: 43px; padding: 6px 15px;
-      border-radius: 8px; background: var(--gold); color: #431728;
-    }
-    .read:hover { background: #ffeab7; }
-    .feature-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .feature-actions .secondary { color: #fff; border-color: #af778c; }
-    .feature-actions .secondary:hover { background: #702542; }
-    .first-article h2 { margin: 0 0 22px; }
-    .feature :focus-visible { outline-color: var(--gold); }
-    .art {
-      position: relative; display: grid; place-items: center; overflow: hidden;
-      background:
-        repeating-linear-gradient(90deg, transparent 0 43px, #ffe2cc22 43px 44px),
-        repeating-linear-gradient(0deg, transparent 0 43px, #ffe2cc22 43px 44px),
-        radial-gradient(ellipse at 60% 48%, #ad546d 0, #81334f 43%, #68223e 100%);
-    }
-    .art::before { content: ''; position: absolute; border: 1px solid #ffe2b755; width: 66%; aspect-ratio: 1; border-radius: 50%; }
-    .sheets { position: relative; width: 48%; max-width: 193px; aspect-ratio: 4/5; transform: rotate(-15deg); }
-    .sheets::before, .sheets::after, .sheet {
-      content: ''; position: absolute; inset: 0; border-radius: 11px 26px 8px 8px; transform-origin: 50% 85%;
-    }
-    .sheets::before { background: #c58a98; transform: translate(-12%, 4%) rotate(-18deg); box-shadow: 0 15px 34px #3e102875; }
-    .sheets::after { background: #e8b3a5; transform: translate(11%, 5%) rotate(16deg); box-shadow: 0 12px 25px #3e102860; }
-    .sheet { z-index: 1; background: #fae3b2; box-shadow: 0 10px 26px #3d122855; overflow: hidden; }
-    .sheet::before { content: ''; position: absolute; inset: 17% 15% auto; width: 36%; height: 18%; border: 2px solid #874855; border-radius: 2px 16px 2px 2px; }
-    .sheet::after {
-      content: ''; position: absolute; inset: 45% 15% 11%;
-      background: repeating-linear-gradient(to bottom, #a4606b 0 2px, transparent 2px 15%); opacity: .8;
-    }
-    .archive { padding-block: 44px 68px; min-height: 150px; }
-    .section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-block-end: 13px; border-block-end: 2px solid #cfa8b7; }
-    .section-heading h2 { font-size: 1.49rem; line-height: 1.4; }
-    .section-heading p { color: var(--muted); font-size: .87rem; }
-    .article-list { list-style: none; margin: 0; padding: 0; }
-    .entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center; min-height: 99px; padding-block: 15px; border-block-end: 1px solid var(--line); }
-    .entry h3 { font-size: 1.13rem; line-height: 1.5; overflow-wrap: anywhere; }
-    .entry p { color: var(--muted); font-size: .94rem; margin-block-start: 6px; overflow-wrap: anywhere; }
-    .entry a { font-size: .87rem; color: var(--burgundy); font-weight: 700; text-underline-offset: 4px; padding-block: 8px; }
-    .entry a:hover { text-decoration-thickness: 2px; }
-    .entry-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-    .entry-controls a { margin-inline-end: 4px; }
-    .entry-controls button { font-size: .85rem; padding-inline: 10px; }
-    .empty { color: var(--muted); margin-block: 18px; }
-    .notice { margin-block-end: 20px; color: var(--burgundy); font-size: .94rem; }
-    .notice:empty { display: none; }
-    footer { border-block-start: 1px solid var(--line); color: var(--muted); font-size: .88rem; padding-block: 19px 24px; }
-    dialog { border: 1px solid var(--line); border-radius: 17px; color: var(--ink); background: var(--paper); width: min(740px, 100% - 32px); padding: 28px 32px; max-height: 88vh; overflow: auto; }
-    dialog::backdrop { background: #351323a1; }
-    .dialog-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-    .dialog-top h2 { font-size: clamp(1.35rem, 4vw, 2rem); line-height: 1.55; overflow-wrap: anywhere; }
-    .x { flex: 0 0 auto; width: 38px; height: 38px; padding: 0; font-size: 1.32rem; line-height: 1; }
-    .reader-meta, .local-note { color: var(--muted); font-size: .88rem; }
-    .reader-meta { margin-block: 10px 21px; }
-    .reader-body { line-height: 2.13; overflow-wrap: anywhere; white-space: pre-wrap; }
-    .actions { display: flex; justify-content: flex-start; flex-wrap: wrap; gap: 9px; margin-block-start: 25px; }
-    form { margin-block-start: 17px; }
-    label { display: block; font-size: .92rem; font-weight: 700; margin-block: 13px 5px; }
-    .optional { color: var(--muted); font-weight: 400; }
-    input, textarea { display: block; width: 100%; padding: 8px 11px; border: 1px solid #c7a6b2; border-radius: 7px; color: var(--ink); background: #fff; line-height: 1.7; }
-    textarea { min-height: 84px; resize: vertical; }
-    #body { min-height: 186px; }
-    .form-error { color: #812821; margin-block-start: 12px; font-size: .9rem; }
-    .form-error:empty { display: none; }
-    @media (max-width: 740px) {
-      .wrap { width: calc(100% - 40px); }
-      .top .wrap { min-height: 68px; }
-      main { padding-block-start: 36px; }
-      h1 { margin-block-end: 22px; }
-      .feature { min-height: 302px; grid-template-columns: minmax(0, 1.28fr) minmax(0, .72fr); }
-      .feature-copy { padding: 30px 25px; }
-      .sheets { width: 56%; }
-      .archive { padding-block: 31px 48px; }
-    }
-    @media (max-width: 485px) {
-      .wrap { width: calc(100% - 32px); }
-      .feature { grid-template-columns: 1fr; border-radius: 15px; }
-      .art { grid-row: 1; min-height: 145px; }
-      .art::before { width: 125px; }
-      .sheets { width: 72px; }
-      .feature-copy { padding: 20px; }
-      .feature p:not(.feature-meta) { margin-block-end: 17px; }
-      .entry { grid-template-columns: 1fr; gap: 10px; }
-      dialog { padding: 20px; }
-    }
-  </style>
+  <meta name="theme-color" content="#f4f3ef">
+  <meta name="description" content="<!-- DESCRIPTION -->">
+  <title><!-- TITLE --></title>
+  <link rel="preload" href="/assets/vazirmatn.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/dashboard.js" defer></script>
 </head>
 <body>
-  <header class="top">
-    <div class="wrap">
-      <a class="brand" href="#" aria-label="پایگاه دانش، خانه"><span class="mark" aria-hidden="true"></span>پایگاه دانش</a>
-      <button class="button add" id="new" type="button" hidden>مقالهٔ تازه</button>
-    </div>
+  <a class="skip" href="#content">پرش به محتوا</a>
+  <header class="masthead wrap">
+    <a class="brand" href="/" aria-label="پایگاه دانش، خانه"><span class="brand-icon" aria-hidden="true"></span>پایگاه دانش</a>
+    <nav aria-label="صفحه‌های اصلی">
+      <a href="/">خانه</a>
+      <a href="/#archive">آرشیو مقاله‌ها</a>
+    </nav>
+    <button class="button" type="button" data-new><span aria-hidden="true">+</span> مقالهٔ تازه</button>
   </header>
-  <main class="wrap">
-    <h1>پایگاه دانش</h1>
-    <p class="notice" id="notice" role="status"></p>
-    <section class="feature" id="feature" hidden>
-      <div class="feature-copy" id="featured-copy">
-        <span class="label">تازه‌ترین مقاله</span>
-        <h2 id="feature-title"></h2>
-        <p id="feature-meta" class="feature-meta"></p>
-        <p id="feature-summary"></p>
-        <div class="feature-actions">
-          <a id="feature-link" class="read" href="#">خواندن مقاله</a>
-          <button class="button secondary" id="feature-edit" type="button">ویرایش</button>
-          <button class="button secondary" id="feature-delete" type="button">حذف</button>
-        </div>
-      </div>
-      <div class="feature-copy first-article" id="first-article" hidden>
-        <h2>اولین مقاله را اضافه کن</h2>
-        <button class="button read" id="first-new" type="button">افزودن مقاله</button>
-      </div>
-      <div class="art" aria-hidden="true"><div class="sheets"><div class="sheet"></div></div></div>
-    </section>
-    <section class="archive" aria-labelledby="archive-title">
-      <div class="section-heading">
-        <h2 id="archive-title">آرشیو مقاله‌ها</h2>
-        <p id="count"></p>
-      </div>
-      <p class="empty" id="empty">در حال دریافت مقاله‌ها…</p>
-      <button class="button secondary" id="retry" type="button" hidden>تلاش دوباره</button>
-      <ul class="article-list" id="archive"></ul>
-    </section>
+  <main id="content">
+    <p class="notice wrap" id="notice" role="status"></p>
+    <!-- CONTENT -->
   </main>
-  <footer><div class="wrap">پایگاه دانش</div></footer>
-
-  <dialog id="reader" aria-labelledby="reader-title">
-    <div class="dialog-top">
-      <h2 id="reader-title" tabindex="-1" autofocus></h2>
-      <button class="button secondary x" data-close="reader" type="button" aria-label="بستن مقاله">×</button>
+  <footer>
+    <div class="wrap footer-inner">
+      <a class="footer-brand" href="/">پایگاه دانش</a>
+      <a href="/#archive">آرشیو مقاله‌ها</a>
+      <a href="#content">بازگشت به بالا <span aria-hidden="true">↑</span></a>
     </div>
-    <p class="reader-meta" id="reader-meta"></p>
-    <div class="reader-body" id="reader-body"></div>
-    <div class="actions">
-      <button class="button secondary" id="edit" type="button">ویرایش مقاله</button>
-      <button class="button secondary" id="remove" type="button">حذف مقاله</button>
-    </div>
-  </dialog>
+  </footer>
 
   <dialog id="editor" aria-labelledby="editor-title">
     <div class="dialog-top">
       <h2 id="editor-title">مقالهٔ تازه</h2>
-      <button class="button secondary x" data-close="editor" type="button" aria-label="بستن فرم">×</button>
+      <button class="button secondary close" data-close="editor" type="button" aria-label="بستن فرم">×</button>
     </div>
-    <p id="local-note" class="local-note" hidden>در نسخهٔ آفلاین، مقاله‌ها در همین مرورگر ذخیره می‌شوند.</p>
     <form id="article-form">
       <label for="title">عنوان</label>
       <input id="title" name="title" maxlength="120" required autofocus>
       <label for="summary">خلاصه <span class="optional">(اختیاری)</span></label>
       <textarea id="summary" name="summary" maxlength="300" rows="2"></textarea>
       <label for="body">متن مقاله</label>
-      <textarea id="body" name="body" maxlength="30000" rows="7" required></textarea>
+      <div class="tools" aria-label="قالب‌بندی متن">
+        <button class="chip" type="button" data-format="heading">تیتر</button>
+        <button class="chip" type="button" data-format="bold">پررنگ</button>
+        <button class="chip" type="button" data-format="list">فهرست</button>
+        <button class="chip" type="button" data-format="link">پیوند در متن</button>
+      </div>
+      <textarea id="body" name="body" dir="auto" maxlength="30000" rows="9" required></textarea>
+      <fieldset class="media-editor">
+        <legend>رسانه‌ها و پیوندها</legend>
+        <p class="help">فایل یا نشانی وب را وارد کن. اندازهٔ هر فایل حداکثر ۱۲ مگابایت و مجموع فایل‌های مقاله ۲۴ مگابایت است.</p>
+        <div class="tools" aria-label="افزودن رسانه">
+          <button class="chip" type="button" data-add-media="image">+ عکس</button>
+          <button class="chip" type="button" data-add-media="audio">+ صوت</button>
+          <button class="chip" type="button" data-add-media="video">+ ویدیو</button>
+          <button class="chip" type="button" data-add-media="link">+ پیوند</button>
+        </div>
+        <div id="media-items"></div>
+      </fieldset>
       <p class="form-error" id="form-error" role="alert"></p>
       <div class="actions">
         <button class="button" id="submit" type="submit">انتشار مقاله</button>
@@ -217,234 +70,13 @@
   </dialog>
 
   <dialog id="confirmation" aria-labelledby="confirmation-title">
-    <div class="dialog-top"><h2 id="confirmation-title">این مقاله حذف شود؟</h2></div>
+    <h2 id="confirmation-title">این مقاله حذف شود؟</h2>
     <p id="delete-title"></p>
     <p class="form-error" id="delete-error" role="alert"></p>
     <div class="actions">
       <button class="button secondary" data-close="confirmation" type="button" autofocus>انصراف</button>
-      <button class="button danger" id="confirm-delete" type="button">حذف مقاله</button>
+      <button class="button" id="confirm-delete" type="button">حذف مقاله</button>
     </div>
   </dialog>
-
-  <script>
-    const $ = id => document.getElementById(id);
-    const local = location.protocol === 'file:';
-    const storageKey = 'bargeno.articles.v1';
-    const formatDate = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'long', timeZone: 'Asia/Tehran' });
-    const formatNumber = new Intl.NumberFormat('fa-IR');
-    let articles = [];
-    let activeArticle;
-    let pendingRemoval;
-    let editorId;
-    let creating;
-    let busy = false;
-
-    function showNotice(message) {
-      $('notice').textContent = message;
-    }
-
-    function getLocalArticles() {
-      return JSON.parse(localStorage.getItem(storageKey) || '[]');
-    }
-
-    async function request(path, options) {
-      const response = await fetch('/api/articles' + path, options);
-      if (!response.ok) throw new Error(String(response.status));
-      return response.json();
-    }
-
-    async function loadArticles() {
-      $('retry').hidden = true;
-      try {
-        articles = local ? getLocalArticles() : (await request('')).articles;
-        $('new').hidden = false;
-        $('local-note').hidden = !local;
-        render();
-        openFromHash();
-      } catch {
-        $('empty').textContent = local ? 'ذخیره‌سازی در این مرورگر در دسترس نیست.' : 'دریافت مقاله‌ها انجام نشد.';
-        $('retry').hidden = false;
-      }
-    }
-
-    function linkTo(article) {
-      return '#article-' + article.id;
-    }
-
-    function displaySummary(article) {
-      if (article.summary) return article.summary;
-      const excerpt = article.body.replace(/\s+/g, ' ');
-      return excerpt.length <= 145 ? excerpt : excerpt.slice(0, 145).trimEnd() + '…';
-    }
-
-    function render() {
-      const [featured, ...archive] = articles;
-      $('feature').hidden = false;
-      $('featured-copy').hidden = !featured;
-      $('first-article').hidden = Boolean(featured);
-      if (featured) {
-        $('feature-title').textContent = featured.title;
-        $('feature-meta').textContent = formatDate.format(new Date(featured.publishedAt));
-        $('feature-summary').textContent = displaySummary(featured);
-        $('feature-link').href = linkTo(featured);
-        $('feature-link').setAttribute('aria-label', 'خواندن مقالهٔ «' + featured.title + '»');
-      }
-
-      $('count').textContent = archive.length ? formatNumber.format(archive.length) + ' مقاله' : '';
-      $('empty').hidden = archive.length > 0;
-      $('empty').textContent = featured ? 'مقاله‌های بعدی اینجا نمایش داده می‌شوند.' : 'هنوز مقاله‌ای ثبت نشده است.';
-      $('archive').replaceChildren(...archive.map(article => {
-        const row = document.createElement('li');
-        row.className = 'entry';
-        const copy = document.createElement('div');
-        const title = document.createElement('h3');
-        title.textContent = article.title;
-        const summary = document.createElement('p');
-        summary.textContent = displaySummary(article);
-        copy.append(title, summary);
-
-        const link = document.createElement('a');
-        link.href = linkTo(article);
-        link.textContent = 'خواندن';
-        link.setAttribute('aria-label', 'خواندن مقالهٔ «' + article.title + '»');
-        const controls = document.createElement('div');
-        controls.className = 'entry-controls';
-        controls.append(link, articleButton('ویرایش', article, openEditor), articleButton('حذف', article, openRemoval));
-        row.append(copy, controls);
-        return row;
-      }));
-    }
-
-    function articleButton(label, article, action) {
-      const button = document.createElement('button');
-      button.className = 'button secondary';
-      button.type = 'button';
-      button.textContent = label;
-      button.setAttribute('aria-label', label + ' مقالهٔ «' + article.title + '»');
-      button.addEventListener('click', () => action(article));
-      return button;
-    }
-
-    function openFromHash() {
-      const article = articles.find(post => linkTo(post) === location.hash);
-      const dialog = $('reader');
-      if (!article) {
-        if (dialog.open) dialog.close();
-        return;
-      }
-      activeArticle = article;
-      $('reader-title').textContent = article.title;
-      $('reader-meta').textContent = formatDate.format(new Date(article.publishedAt));
-      $('reader-body').textContent = article.body;
-      if (!dialog.open) dialog.showModal();
-      dialog.scrollTop = 0;
-    }
-
-    function openEditor(article) {
-      creating = !article;
-      editorId = article?.id || crypto.randomUUID();
-      $('editor-title').textContent = creating ? 'مقالهٔ تازه' : 'ویرایش مقاله';
-      $('submit').textContent = creating ? 'انتشار مقاله' : 'ذخیرهٔ تغییرات';
-      $('title').value = article?.title || '';
-      $('summary').value = article?.summary || '';
-      $('body').value = article?.body || '';
-      $('form-error').textContent = '';
-      $('editor').showModal();
-    }
-
-    function openRemoval(article) {
-      if (!article) return;
-      pendingRemoval = article;
-      $('delete-title').textContent = article.title;
-      $('delete-error').textContent = '';
-      $('confirmation').showModal();
-    }
-
-    function updateView(next) {
-      articles = next;
-      render();
-    }
-
-    async function saveArticle(event) {
-      event.preventDefault();
-      if (busy) return;
-      const data = Object.fromEntries([...new FormData(event.currentTarget)].map(([key, value]) => [key, value.trim()]));
-      if (!data.title || !data.body) {
-        $('form-error').textContent = 'عنوان و متن مقاله را وارد کنید.';
-        $(data.title ? 'body' : 'title').focus();
-        return;
-      }
-
-      const publishedAt = articles.find(article => article.id === editorId)?.publishedAt || new Date().toISOString();
-      const post = { ...data, id: editorId, publishedAt };
-      const next = creating ? [post, ...articles] : articles.map(article => article.id === editorId ? post : article);
-      busy = true;
-      $('submit').disabled = true;
-      $('form-error').textContent = '';
-      try {
-        if (local) {
-          localStorage.setItem(storageKey, JSON.stringify(next));
-        } else {
-          await request('/' + editorId, {
-            method: creating ? 'POST' : 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data),
-          });
-        }
-        updateView(next);
-        $('editor').close();
-        showNotice(creating ? 'مقاله منتشر شد.' : 'تغییرات ذخیره شد.');
-        if ($('reader').open) openFromHash();
-      } catch {
-        $('form-error').textContent = 'ذخیره انجام نشد. متن در فرم باقی مانده است. دوباره تلاش کنید.';
-      } finally {
-        busy = false;
-        $('submit').disabled = false;
-      }
-    }
-
-    async function deleteArticle() {
-      if (busy || !pendingRemoval) return;
-      const id = pendingRemoval.id;
-      const next = articles.filter(article => article.id !== id);
-      busy = true;
-      $('confirm-delete').disabled = true;
-      $('delete-error').textContent = '';
-      try {
-        if (local) localStorage.setItem(storageKey, JSON.stringify(next));
-        else await request('/' + id, { method: 'DELETE' });
-        updateView(next);
-        $('confirmation').close();
-        if ($('reader').open) $('reader').close();
-        showNotice('مقاله حذف شد.');
-      } catch {
-        $('delete-error').textContent = 'حذف انجام نشد. دوباره تلاش کنید.';
-      } finally {
-        busy = false;
-        $('confirm-delete').disabled = false;
-      }
-    }
-
-    document.querySelectorAll('[data-close]').forEach(button => {
-      button.addEventListener('click', () => { if (!busy) $(button.dataset.close).close(); });
-    });
-    [$('editor'), $('confirmation')].forEach(dialog => {
-      dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
-    });
-    $('reader').addEventListener('close', () => {
-      if (location.hash.startsWith('#article-')) history.replaceState(null, '', location.pathname + location.search);
-    });
-    $('new').addEventListener('click', () => openEditor());
-    $('first-new').addEventListener('click', () => openEditor());
-    $('feature-edit').addEventListener('click', () => openEditor(articles[0]));
-    $('feature-delete').addEventListener('click', () => openRemoval(articles[0]));
-    $('edit').addEventListener('click', () => openEditor(activeArticle));
-    $('remove').addEventListener('click', () => openRemoval(activeArticle));
-    $('confirm-delete').addEventListener('click', deleteArticle);
-    $('article-form').addEventListener('submit', saveArticle);
-    window.addEventListener('hashchange', openFromHash);
-    $('retry').addEventListener('click', loadArticles);
-    loadArticles();
-  </script>
 </body>
 </html>

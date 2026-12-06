@@ -1,0 +1,236 @@
+const $ = id => document.getElementById(id);
+const editor = $('editor');
+const confirmation = $('confirmation');
+const attachments = $('media-items');
+const formatNumber = new Intl.NumberFormat('fa-IR');
+const idPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+const kinds = {
+  image: { label: 'عکس', accept: 'image/jpeg,image/png,image/gif,image/webp' },
+  audio: { label: 'صوت', accept: 'audio/mpeg,audio/wav,audio/x-wav,audio/ogg,audio/webm,audio/mp4,.m4a' },
+  video: { label: 'ویدیو', accept: 'video/mp4,video/webm,video/ogg' },
+  link: { label: 'پیوند' },
+};
+let serial = 0;
+let editing;
+let removing;
+let busy = false;
+
+function showNotice(message) {
+  $('notice').textContent = message;
+}
+
+function followOldLink() {
+  const id = location.hash.startsWith('#article-') ? location.hash.slice(9) : '';
+  if (location.pathname === '/' && idPattern.test(id)) location.replace('/article/' + id);
+}
+
+function displayResult() {
+  const params = new URLSearchParams(location.search);
+  const message = { saved: 'تغییرات ذخیره شد.', published: 'مقاله منتشر شد.', deleted: 'مقاله حذف شد.' }[params.get('result')];
+  if (!message) return;
+  showNotice(message);
+  params.delete('result');
+  const search = params.size ? '?' + params : '';
+  history.replaceState(null, '', location.pathname + search + location.hash);
+}
+
+async function request(id, options) {
+  const response = await fetch('/api/articles/' + id, options);
+  if (!response.ok) {
+    const details = await response.json().catch(() => null);
+    throw new Error(details?.error || 'ارتباط با سایت برقرار نشد.');
+  }
+  return response.json();
+}
+
+function addMedia(item, focus = false) {
+  if (attachments.children.length >= 12) {
+    $('form-error').textContent = 'حداکثر ۱۲ رسانه یا پیوند می‌توانی به هر مقاله اضافه کنی.';
+    return;
+  }
+  const preset = kinds[item.kind];
+  const number = ++serial;
+  const row = document.createElement('section');
+  row.className = 'media-item';
+  row.dataset.kind = item.kind;
+  row.dataset.fileId = item.fileId || '';
+  row.innerHTML = `
+    <div class="media-item-header">
+      <strong>${preset.label}</strong>
+      <button class="chip" type="button" aria-label="برداشتن ${preset.label}" data-remove-media>برداشتن</button>
+    </div>
+    <label for="media-label-${number}">${item.kind === 'image' ? 'توضیح عکس' : 'عنوان نمایشی'} <span class="optional">(اختیاری)</span></label>
+    <input id="media-label-${number}" data-label maxlength="160">
+    ${item.fileId ? '' : `
+    <label for="media-url-${number}">نشانی وب</label>
+    <input id="media-url-${number}" data-url type="url" maxlength="2000" placeholder="https://">`}
+    ${preset.accept ? `
+    <label for="media-file-${number}">${item.fileId ? 'جایگزینی فایل' : 'بارگذاری فایل'}</label>
+    <input id="media-file-${number}" data-file type="file" accept="${preset.accept}">` : ''}`;
+  row.querySelector('[data-label]').value = item.label || '';
+  const address = row.querySelector('[data-url]');
+  if (address) address.value = item.url || '';
+  const file = row.querySelector('[data-file]');
+  file?.addEventListener('change', () => { if (address) address.disabled = Boolean(file.files[0]); });
+  if (item.fileId) {
+    const current = document.createElement('a');
+    current.className = 'saved-file';
+    current.href = '/media/' + item.fileId;
+    current.target = '_blank';
+    current.rel = 'noopener';
+    current.textContent = 'باز کردن فایل ثبت‌شده';
+    row.append(current);
+  }
+  row.querySelector('[data-remove-media]').addEventListener('click', () => {
+    row.remove();
+    $('form-error').textContent = '';
+    document.querySelector('[data-add-media="' + item.kind + '"]').focus();
+  });
+  attachments.append(row);
+  if (focus) row.querySelector('[data-label]').focus();
+}
+
+async function openEditor(id) {
+  if (busy) return;
+  busy = true;
+  try {
+    const original = id ? (await request(id)).article : null;
+    editing = { id: original?.id || crypto.randomUUID(), create: !original };
+    $('article-form').reset();
+    attachments.replaceChildren();
+    $('editor-title').textContent = original ? 'ویرایش مقاله' : 'مقالهٔ تازه';
+    $('submit').textContent = original ? 'ذخیرهٔ تغییرات' : 'انتشار مقاله';
+    for (const field of ['title', 'summary', 'body']) $(field).value = original?.[field] || '';
+    $('form-error').textContent = '';
+    original?.media?.forEach(item => addMedia(item));
+    editor.showModal();
+  } catch (error) {
+    showNotice(error.message);
+  } finally {
+    busy = false;
+  }
+}
+
+function formatBody(format) {
+  const body = $('body');
+  const start = body.selectionStart;
+  const end = body.selectionEnd;
+  const selected = body.value.slice(start, end);
+  const lineBreak = start && body.value[start - 1] !== '\n' ? '\n' : '';
+  const styles = {
+    heading: lineBreak + '## ' + (selected || 'عنوان بخش'),
+    bold: '**' + (selected || 'متن پررنگ') + '**',
+    list: lineBreak + '- ' + (selected || 'مورد فهرست'),
+    link: '[' + (selected || 'عنوان پیوند') + '](https://)',
+  };
+  body.setRangeText(styles[format], start, end, 'select');
+  body.focus();
+}
+
+function buildArticleForm() {
+  const data = Object.fromEntries(['title', 'summary', 'body'].map(field => [field, $(field).value.trim()]));
+  if (!data.title || !data.body) throw new Error('عنوان و متن مقاله را وارد کن.');
+  const form = new FormData();
+  const media = [];
+  let bytes = 0;
+  for (const row of attachments.children) {
+    const kind = row.dataset.kind;
+    const label = row.querySelector('[data-label]').value.trim();
+    const url = row.querySelector('[data-url]')?.value.trim();
+    const file = row.querySelector('[data-file]')?.files[0];
+    if (file) {
+      bytes += file.size;
+      if (file.size > 12 * 1024 * 1024 || bytes > 24 * 1024 * 1024) throw new Error('اندازهٔ فایل‌ها از حد مجاز بیشتر است.');
+      form.append('file-' + media.length, file);
+      media.push({ kind, label });
+    } else if (row.dataset.fileId) {
+      media.push({ kind, label, fileId: row.dataset.fileId });
+    } else if (url && (kind === 'link' ? /^https?:\/\//i : /^https:\/\//i).test(url)) {
+      media.push({ kind, label, url });
+    } else {
+      throw new Error('برای «' + kinds[kind].label + '» فایل یا نشانی وب معتبر وارد کن.');
+    }
+  }
+  form.append('article', JSON.stringify({ ...data, media }));
+  return form;
+}
+
+async function saveArticle(event) {
+  event.preventDefault();
+  if (busy) return;
+  busy = true;
+  $('submit').disabled = true;
+  $('form-error').textContent = '';
+  try {
+    const { id, create } = editing;
+    await request(id, { method: create ? 'POST' : 'PUT', body: buildArticleForm() });
+    location.assign('/article/' + id + '?result=' + (create ? 'published' : 'saved'));
+  } catch (error) {
+    $('form-error').textContent = error.message;
+    busy = false;
+    $('submit').disabled = false;
+  }
+}
+
+async function deleteArticle() {
+  if (busy) return;
+  busy = true;
+  $('confirm-delete').disabled = true;
+  $('delete-error').textContent = '';
+  try {
+    await request(removing, { method: 'DELETE' });
+    location.replace('/?result=deleted#archive');
+  } catch (error) {
+    $('delete-error').textContent = error.message;
+    busy = false;
+    $('confirm-delete').disabled = false;
+  }
+}
+
+function comparable(text) {
+  return text.replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[\s\u200c]+/g, ' ').trim().toLowerCase();
+}
+
+function filterArticles(event) {
+  const query = comparable(event.target.value);
+  let archiveCount = 0;
+  for (const card of document.querySelectorAll('[data-card]')) {
+    const title = card.querySelector('h2, h3').textContent;
+    const summary = card.querySelector('p').textContent;
+    card.hidden = !comparable(title + ' ' + summary).includes(query);
+    if (card.classList.contains('article-card') && !card.hidden) archiveCount++;
+  }
+  $('count').textContent = formatNumber.format(archiveCount) + ' مقاله';
+  $('no-results').hidden = archiveCount > 0;
+  $('no-results').textContent = query ? 'مقالهٔ دیگری مطابق جست‌وجو پیدا نشد.' : 'هنوز مقالهٔ دیگری ثبت نشده است.';
+}
+
+document.querySelectorAll('[data-new]').forEach(button => button.addEventListener('click', () => openEditor()));
+document.querySelectorAll('[data-edit]').forEach(button => button.addEventListener('click', () => openEditor(button.dataset.edit)));
+document.querySelectorAll('[data-remove]').forEach(button => button.addEventListener('click', () => {
+  removing = button.dataset.remove;
+  $('delete-title').textContent = button.dataset.title;
+  $('delete-error').textContent = '';
+  confirmation.showModal();
+}));
+document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => {
+  if (!busy) $(button.dataset.close).close();
+}));
+document.querySelectorAll('[data-add-media]').forEach(button => button.addEventListener('click', () => addMedia({ kind: button.dataset.addMedia }, true)));
+document.querySelectorAll('[data-format]').forEach(button => button.addEventListener('click', () => formatBody(button.dataset.format)));
+[editor, confirmation].forEach(dialog => dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); }));
+$('article-form').addEventListener('submit', saveArticle);
+$('confirm-delete').addEventListener('click', deleteArticle);
+$('article-search')?.addEventListener('input', filterArticles);
+$('copy-link')?.addEventListener('click', async event => {
+  const button = event.currentTarget;
+  try {
+    await navigator.clipboard.writeText(location.origin + location.pathname);
+    button.textContent = 'پیوند کپی شد';
+  } catch {
+    showNotice('برای اشتراک، نشانی این صفحه را از نوار مرورگر کپی کن.');
+  }
+});
+window.addEventListener('hashchange', followOldLink);
+followOldLink();
+displayResult();
