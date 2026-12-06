@@ -41,8 +41,6 @@
     .button.danger { background: #8d2926; }
     .button.danger:hover { background: #68201e; }
     .add::before { content: '+'; display: inline-block; margin-inline-end: 8px; color: var(--gold); font-size: 1.15rem; line-height: 1; }
-    .top-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
-    .top-actions form { margin: 0; }
     main { padding-block-start: 53px; }
     h1 { font-size: clamp(2.6rem, 7vw, 4.65rem); line-height: 1.24; letter-spacing: -.06em; margin-inline-start: -3px; margin-block-end: 29px; }
     .feature {
@@ -62,6 +60,10 @@
       border-radius: 8px; background: var(--gold); color: #431728;
     }
     .read:hover { background: #ffeab7; }
+    .feature-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .feature-actions .secondary { color: #fff; border-color: #af778c; }
+    .feature-actions .secondary:hover { background: #702542; }
+    .first-article h2 { margin: 0 0 22px; }
     .feature :focus-visible { outline-color: var(--gold); }
     .art {
       position: relative; display: grid; place-items: center; overflow: hidden;
@@ -93,6 +95,9 @@
     .entry p { color: var(--muted); font-size: .94rem; margin-block-start: 6px; overflow-wrap: anywhere; }
     .entry a { font-size: .87rem; color: var(--burgundy); font-weight: 700; text-underline-offset: 4px; padding-block: 8px; }
     .entry a:hover { text-decoration-thickness: 2px; }
+    .entry-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .entry-controls a { margin-inline-end: 4px; }
+    .entry-controls button { font-size: .85rem; padding-inline: 10px; }
     .empty { color: var(--muted); margin-block: 18px; }
     .notice { margin-block-end: 20px; color: var(--burgundy); font-size: .94rem; }
     .notice:empty { display: none; }
@@ -132,7 +137,7 @@
       .sheets { width: 72px; }
       .feature-copy { padding: 20px; }
       .feature p:not(.feature-meta) { margin-block-end: 17px; }
-      .entry { gap: 10px; }
+      .entry { grid-template-columns: 1fr; gap: 10px; }
       dialog { padding: 20px; }
     }
   </style>
@@ -141,31 +146,37 @@
   <header class="top">
     <div class="wrap">
       <a class="brand" href="#" aria-label="پایگاه دانش، خانه"><span class="mark" aria-hidden="true"></span>پایگاه دانش</a>
-      <div class="top-actions">
-        <button class="button add" id="new" type="button" hidden>مقالهٔ تازه</button>
-        <form action="/signout" method="post"><button class="button secondary" type="submit">خروج</button></form>
-      </div>
+      <button class="button add" id="new" type="button" hidden>مقالهٔ تازه</button>
     </div>
   </header>
   <main class="wrap">
     <h1>پایگاه دانش</h1>
     <p class="notice" id="notice" role="status"></p>
-    <article class="feature" id="feature" hidden>
-      <div class="feature-copy">
-        <span class="label" id="feature-label"></span>
+    <section class="feature" id="feature" hidden>
+      <div class="feature-copy" id="featured-copy">
+        <span class="label">تازه‌ترین مقاله</span>
         <h2 id="feature-title"></h2>
         <p id="feature-meta" class="feature-meta"></p>
         <p id="feature-summary"></p>
-        <a id="feature-link" class="read" href="#">خواندن مقاله</a>
+        <div class="feature-actions">
+          <a id="feature-link" class="read" href="#">خواندن مقاله</a>
+          <button class="button secondary" id="feature-edit" type="button">ویرایش</button>
+          <button class="button secondary" id="feature-delete" type="button">حذف</button>
+        </div>
+      </div>
+      <div class="feature-copy first-article" id="first-article" hidden>
+        <h2>اولین مقاله را اضافه کن</h2>
+        <button class="button read" id="first-new" type="button">افزودن مقاله</button>
       </div>
       <div class="art" aria-hidden="true"><div class="sheets"><div class="sheet"></div></div></div>
-    </article>
+    </section>
     <section class="archive" aria-labelledby="archive-title">
       <div class="section-heading">
         <h2 id="archive-title">آرشیو مقاله‌ها</h2>
         <p id="count"></p>
       </div>
       <p class="empty" id="empty">در حال دریافت مقاله‌ها…</p>
+      <button class="button secondary" id="retry" type="button" hidden>تلاش دوباره</button>
       <ul class="article-list" id="archive"></ul>
     </section>
   </main>
@@ -178,7 +189,7 @@
     </div>
     <p class="reader-meta" id="reader-meta"></p>
     <div class="reader-body" id="reader-body"></div>
-    <div class="actions" id="reader-actions" hidden>
+    <div class="actions">
       <button class="button secondary" id="edit" type="button">ویرایش مقاله</button>
       <button class="button secondary" id="remove" type="button">حذف مقاله</button>
     </div>
@@ -207,6 +218,7 @@
 
   <dialog id="confirmation" aria-labelledby="confirmation-title">
     <div class="dialog-top"><h2 id="confirmation-title">این مقاله حذف شود؟</h2></div>
+    <p id="delete-title"></p>
     <p class="form-error" id="delete-error" role="alert"></p>
     <div class="actions">
       <button class="button secondary" data-close="confirmation" type="button" autofocus>انصراف</button>
@@ -215,36 +227,14 @@
   </dialog>
 
   <script>
-    const samples = [
-      {
-        id: 'writing', title: 'چطور نوشتن را به یک عادت تبدیل کنیم؟',
-        summary: 'با ده دقیقه نوشتن در روز و یک نشانهٔ ثابت می‌شود شروع کردن را آسان‌تر کرد.',
-        body: 'برای شروع، یک بازهٔ کوتاه انتخاب کنید که بیشتر روزها در دسترس باشد. ده دقیقه بعد از صبحانه یا پیش از خاموش کردن رایانه کافی است. دفتر یا فایل را از شب قبل باز بگذارید تا تصمیم روز بعد فقط دربارهٔ نوشتن باشد.\n\nاگر موضوعی آماده ندارید، یک صحنه از همان روز را دقیق توصیف کنید. یک گفت‌وگو، نور روی میز یا جمله‌ای که جایی خوانده‌اید می‌تواند نقطهٔ شروع باشد.\n\nپایان هر نوبت، یک سؤال برای بار بعد یادداشت کنید. فردا می‌توانید با پاسخ دادن به همان سؤال شروع کنید و وقت کمتری را صرف پیدا کردن موضوع کنید.',
-        publishedAt: '2026-12-01T10:00:00Z', sample: true,
-      },
-      {
-        id: 'reading', title: 'از یک کتاب چه چیزهایی یادداشت کنیم؟',
-        summary: 'یک روش ساده برای ثبت ایده‌هایی که بعد از خواندن کتاب به کارتان می‌آیند.',
-        body: 'هنگام خواندن، فقط جمله‌هایی را علامت بزنید که پرسشی برایتان ساخته‌اند یا با تجربه‌ای از زندگی‌تان پیوند دارند. بعد از هر فصل یکی از آن‌ها را با زبان خودتان بنویسید.\n\nشمارهٔ صفحه را هم کنار یادداشت نگه دارید. وقتی دوباره به ایده برمی‌گردید، زمینهٔ آن به اندازهٔ خود جمله اهمیت دارد.',
-        publishedAt: '2026-11-25T10:00:00Z', sample: true,
-      },
-      {
-        id: 'editing', title: 'یک دور ویرایش پیش از انتشار',
-        summary: 'با خواندن بلند متن و بازبینی آغاز هر بند، جمله‌های گنگ راحت‌تر پیدا می‌شوند.',
-        body: 'بعد از نوشتن کمی از متن فاصله بگیرید. وقتی برگشتید، پاراگراف اول را بلند بخوانید و هر جا برای فهم جمله مکث کردید، نشانه‌ای بگذارید.\n\nدر دور دوم فقط جملهٔ اول هر بند را بخوانید. اگر مسیر نوشته روشن است، مرور نهایی را به نام‌ها، تاریخ‌ها و لغزش‌های تایپی اختصاص دهید.',
-        publishedAt: '2026-11-18T10:00:00Z', sample: true,
-      },
-    ];
-
     const $ = id => document.getElementById(id);
     const local = location.protocol === 'file:';
     const storageKey = 'bargeno.articles.v1';
     const formatDate = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'long', timeZone: 'Asia/Tehran' });
     const formatNumber = new Intl.NumberFormat('fa-IR');
     let articles = [];
-    let displayed = [];
-    let canEdit = false;
     let activeArticle;
+    let pendingRemoval;
     let editorId;
     let creating;
     let busy = false;
@@ -264,13 +254,17 @@
     }
 
     async function loadArticles() {
-      const data = local ? { articles: getLocalArticles(), canEdit: true } : await request('');
-      articles = data.articles;
-      canEdit = data.canEdit;
-      $('new').hidden = !canEdit;
-      $('local-note').hidden = !local;
-      render();
-      openFromHash();
+      $('retry').hidden = true;
+      try {
+        articles = local ? getLocalArticles() : (await request('')).articles;
+        $('new').hidden = false;
+        $('local-note').hidden = !local;
+        render();
+        openFromHash();
+      } catch {
+        $('empty').textContent = local ? 'ذخیره‌سازی در این مرورگر در دسترس نیست.' : 'دریافت مقاله‌ها انجام نشد.';
+        $('retry').hidden = false;
+      }
     }
 
     function linkTo(article) {
@@ -284,11 +278,11 @@
     }
 
     function render() {
-      displayed = articles.length ? articles : samples;
-      const [featured, ...archive] = displayed;
-      $('feature').hidden = !featured;
+      const [featured, ...archive] = articles;
+      $('feature').hidden = false;
+      $('featured-copy').hidden = !featured;
+      $('first-article').hidden = Boolean(featured);
       if (featured) {
-        $('feature-label').textContent = featured.sample ? 'مقالهٔ نمونه' : 'تازه‌ترین مقاله';
         $('feature-title').textContent = featured.title;
         $('feature-meta').textContent = formatDate.format(new Date(featured.publishedAt));
         $('feature-summary').textContent = displaySummary(featured);
@@ -296,11 +290,9 @@
         $('feature-link').setAttribute('aria-label', 'خواندن مقالهٔ «' + featured.title + '»');
       }
 
-      $('count').textContent = archive.length
-        ? formatNumber.format(archive.length) + (articles.length ? ' مقاله' : ' مقالهٔ نمونه')
-        : '';
+      $('count').textContent = archive.length ? formatNumber.format(archive.length) + ' مقاله' : '';
       $('empty').hidden = archive.length > 0;
-      $('empty').textContent = 'مقاله‌های بعدی اینجا نمایش داده می‌شوند.';
+      $('empty').textContent = featured ? 'مقاله‌های بعدی اینجا نمایش داده می‌شوند.' : 'هنوز مقاله‌ای ثبت نشده است.';
       $('archive').replaceChildren(...archive.map(article => {
         const row = document.createElement('li');
         row.className = 'entry';
@@ -315,13 +307,26 @@
         link.href = linkTo(article);
         link.textContent = 'خواندن';
         link.setAttribute('aria-label', 'خواندن مقالهٔ «' + article.title + '»');
-        row.append(copy, link);
+        const controls = document.createElement('div');
+        controls.className = 'entry-controls';
+        controls.append(link, articleButton('ویرایش', article, openEditor), articleButton('حذف', article, openRemoval));
+        row.append(copy, controls);
         return row;
       }));
     }
 
+    function articleButton(label, article, action) {
+      const button = document.createElement('button');
+      button.className = 'button secondary';
+      button.type = 'button';
+      button.textContent = label;
+      button.setAttribute('aria-label', label + ' مقالهٔ «' + article.title + '»');
+      button.addEventListener('click', () => action(article));
+      return button;
+    }
+
     function openFromHash() {
-      const article = displayed.find(post => linkTo(post) === location.hash);
+      const article = articles.find(post => linkTo(post) === location.hash);
       const dialog = $('reader');
       if (!article) {
         if (dialog.open) dialog.close();
@@ -329,15 +334,13 @@
       }
       activeArticle = article;
       $('reader-title').textContent = article.title;
-      $('reader-meta').textContent = (article.sample ? 'مقالهٔ نمونه · ' : '') + formatDate.format(new Date(article.publishedAt));
+      $('reader-meta').textContent = formatDate.format(new Date(article.publishedAt));
       $('reader-body').textContent = article.body;
-      $('reader-actions').hidden = !canEdit || Boolean(article.sample);
       if (!dialog.open) dialog.showModal();
       dialog.scrollTop = 0;
     }
 
     function openEditor(article) {
-      if (!canEdit) return;
       creating = !article;
       editorId = article?.id || crypto.randomUUID();
       $('editor-title').textContent = creating ? 'مقالهٔ تازه' : 'ویرایش مقاله';
@@ -347,6 +350,14 @@
       $('body').value = article?.body || '';
       $('form-error').textContent = '';
       $('editor').showModal();
+    }
+
+    function openRemoval(article) {
+      if (!article) return;
+      pendingRemoval = article;
+      $('delete-title').textContent = article.title;
+      $('delete-error').textContent = '';
+      $('confirmation').showModal();
     }
 
     function updateView(next) {
@@ -393,8 +404,8 @@
     }
 
     async function deleteArticle() {
-      if (busy || !activeArticle || activeArticle.sample || !canEdit) return;
-      const id = activeArticle.id;
+      if (busy || !pendingRemoval) return;
+      const id = pendingRemoval.id;
       const next = articles.filter(article => article.id !== id);
       busy = true;
       $('confirm-delete').disabled = true;
@@ -404,7 +415,7 @@
         else await request('/' + id, { method: 'DELETE' });
         updateView(next);
         $('confirmation').close();
-        $('reader').close();
+        if ($('reader').open) $('reader').close();
         showNotice('مقاله حذف شد.');
       } catch {
         $('delete-error').textContent = 'حذف انجام نشد. دوباره تلاش کنید.';
@@ -424,17 +435,16 @@
       if (location.hash.startsWith('#article-')) history.replaceState(null, '', location.pathname + location.search);
     });
     $('new').addEventListener('click', () => openEditor());
+    $('first-new').addEventListener('click', () => openEditor());
+    $('feature-edit').addEventListener('click', () => openEditor(articles[0]));
+    $('feature-delete').addEventListener('click', () => openRemoval(articles[0]));
     $('edit').addEventListener('click', () => openEditor(activeArticle));
-    $('remove').addEventListener('click', () => {
-      $('delete-error').textContent = '';
-      $('confirmation').showModal();
-    });
+    $('remove').addEventListener('click', () => openRemoval(activeArticle));
     $('confirm-delete').addEventListener('click', deleteArticle);
     $('article-form').addEventListener('submit', saveArticle);
     window.addEventListener('hashchange', openFromHash);
-    loadArticles().catch(() => {
-      $('empty').textContent = local ? 'ذخیره‌سازی در این مرورگر در دسترس نیست.' : 'دریافت مقاله‌ها انجام نشد. صفحه را دوباره بارگیری کنید.';
-    });
+    $('retry').addEventListener('click', loadArticles);
+    loadArticles();
   </script>
 </body>
 </html>
