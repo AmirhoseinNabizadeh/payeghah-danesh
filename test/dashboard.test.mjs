@@ -53,3 +53,19 @@ test('other websites cannot send cross-origin mutations through a browser', asyn
   assert.equal((await visit(store, item, 'POST', article, { Origin: 'https://elsewhere.example' })).status, 403);
   assert.equal((await visit(store, item, 'POST', article, { Origin: origin })).status, 200);
 });
+
+test('imported article dates determine order and survive retries and edits', async () => {
+  const store = openStore(':memory:');
+  const recent = '/api/articles/' + randomUUID();
+  const older = '/api/articles/' + randomUUID();
+  const newDate = '2026-12-06T05:30:00.000Z';
+  const oldDate = '2026-10-20T05:30:00.000Z';
+  assert.equal((await visit(store, recent, 'POST', { ...article, publishedAt: newDate })).status, 200);
+  assert.equal((await visit(store, older, 'POST', { ...article, publishedAt: oldDate })).status, 200);
+  assert.equal((await visit(store, older, 'POST', { ...article, publishedAt: oldDate })).status, 200);
+  assert.equal((await visit(store, older, 'PUT', { ...article, title: 'اصلاح متن', publishedAt: newDate })).status, 200);
+  assert.equal((await visit(store, older, 'POST', { ...article, publishedAt: '2026-02-30T00:00:00.000Z' })).status, 400);
+  const { articles } = await (await visit(store, '/api/articles')).json();
+  assert.deepEqual(articles.map(item => item.publishedAt), [newDate, oldDate]);
+  assert.equal(articles[1].title, 'اصلاح متن');
+});
