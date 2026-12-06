@@ -2,3 +2,4 @@
 .gerdoo/
 node_modules/
 .env*
+/downloads/
