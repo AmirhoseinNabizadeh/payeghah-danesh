@@ -1,0 +1,4 @@
+.data/
+.gerdoo/
+node_modules/
+.env*

@@ -1,0 +1,12 @@
+{
+  "name": "knowledge-base",
+  "framework": "node",
+  "port": 8080,
+  "build_command": "node --check server.mjs",
+  "start_command": "node server.mjs",
+  "health_path": "/healthz",
+  "env": {
+    "KNOWLEDGE_HOSTED": "1",
+    "KNOWLEDGE_DATA_DIR": "/var/lib/knowledge"
+  }
+}
