@@ -2,7 +2,6 @@ const $ = id => document.getElementById(id);
 const editor = $('editor');
 const confirmation = $('confirmation');
 const attachments = $('media-items');
-const formatNumber = new Intl.NumberFormat('fa-IR');
 const idPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const kinds = {
   image: { label: 'عکس', accept: 'image/jpeg,image/png,image/gif,image/webp' },
@@ -100,7 +99,7 @@ async function openEditor(id) {
     attachments.replaceChildren();
     $('editor-title').textContent = original ? 'ویرایش مقاله' : 'مقالهٔ تازه';
     $('submit').textContent = original ? 'ذخیرهٔ تغییرات' : 'انتشار مقاله';
-    for (const field of ['title', 'summary', 'body']) $(field).value = original?.[field] || '';
+    for (const field of ['title', 'summary', 'body', 'category']) $(field).value = original?.[field] || '';
     $('form-error').textContent = '';
     original?.media?.forEach(item => addMedia(item));
     editor.showModal();
@@ -128,7 +127,7 @@ function formatBody(format) {
 }
 
 function buildArticleForm() {
-  const data = Object.fromEntries(['title', 'summary', 'body'].map(field => [field, $(field).value.trim()]));
+  const data = Object.fromEntries(['title', 'summary', 'body', 'category'].map(field => [field, $(field).value.trim()]));
   if (!data.title || !data.body) throw new Error('عنوان و متن مقاله را وارد کن.');
   const form = new FormData();
   const media = [];
@@ -187,24 +186,6 @@ async function deleteArticle() {
   }
 }
 
-function comparable(text) {
-  return text.replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[\s\u200c]+/g, ' ').trim().toLowerCase();
-}
-
-function filterArticles(event) {
-  const query = comparable(event.target.value);
-  let archiveCount = 0;
-  for (const card of document.querySelectorAll('[data-card]')) {
-    const title = card.querySelector('h2, h3').textContent;
-    const summary = card.querySelector('p').textContent;
-    card.hidden = !comparable(title + ' ' + summary).includes(query);
-    if (card.classList.contains('article-card') && !card.hidden) archiveCount++;
-  }
-  $('count').textContent = formatNumber.format(archiveCount) + ' مقاله';
-  $('no-results').hidden = archiveCount > 0;
-  $('no-results').textContent = query ? 'مقالهٔ دیگری مطابق جست‌وجو پیدا نشد.' : 'هنوز مقالهٔ دیگری ثبت نشده است.';
-}
-
 document.querySelectorAll('[data-new]').forEach(button => button.addEventListener('click', () => openEditor()));
 document.querySelectorAll('[data-edit]').forEach(button => button.addEventListener('click', () => openEditor(button.dataset.edit)));
 document.querySelectorAll('[data-remove]').forEach(button => button.addEventListener('click', () => {
@@ -221,7 +202,6 @@ document.querySelectorAll('[data-format]').forEach(button => button.addEventList
 [editor, confirmation].forEach(dialog => dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); }));
 $('article-form').addEventListener('submit', saveArticle);
 $('confirm-delete').addEventListener('click', deleteArticle);
-$('article-search')?.addEventListener('input', filterArticles);
 $('copy-link')?.addEventListener('click', async event => {
   const button = event.currentTarget;
   try {

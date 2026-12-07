@@ -117,3 +117,23 @@ test('multipart uploads stay with the article, serve byte ranges, and are remove
   assert.equal((await visit(store, path, 'DELETE')).status, 200);
   assert.equal((await visit(store, mediaPath)).status, 404);
 });
+
+test('archive categories cover legacy content and agent articles while preserving an editor selection', async () => {
+  const store = openStore(':memory:');
+  const legacy = { ...article, id: randomUUID(), title: 'مدیریت مصرف برق', publishedAt: '2026-10-19T05:30:00.000Z' };
+  store.setJSON('articles', [legacy], { onlyIfNew: true });
+  const id = randomUUID();
+  const api = '/api/articles/' + id;
+  const generated = { ...article, title: 'کیفیت محصول داده', publishedAt: '2026-12-06T05:30:00.000Z' };
+  assert.equal((await visit(store, api, 'POST', generated)).status, 200);
+  const { articles } = await (await visit(store, '/api/articles')).json();
+  assert.deepEqual(articles.map(item => item.category), ['data', 'energy']);
+  const energy = await (await visit(store, '/?category=energy&q=' + encodeURIComponent('برق'))).text();
+  assert.match(energy, /aria-current="true">\s*انرژی و پایداری/);
+  assert.ok(energy.includes('/article/' + legacy.id));
+  assert.doesNotMatch(energy, new RegExp('class="article-card topic-data"'));
+  assert.equal((await visit(store, api, 'PUT', { ...generated, category: 'platforms' })).status, 200);
+  assert.equal((await visit(store, api, 'POST', generated)).status, 200);
+  assert.equal((await (await visit(store, api)).json()).article.category, 'platforms');
+  assert.equal((await visit(store, api, 'PUT', { ...generated, category: 'unknown' })).status, 400);
+});
