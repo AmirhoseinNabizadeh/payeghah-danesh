@@ -22,7 +22,7 @@ test('anonymous visitors can open the dashboard and use all article actions', as
   const home = await visit(store, '/');
   assert.equal(home.status, 200);
   const html = await home.text();
-  assert.match(html, /<h1>پایگاه دانش<\/h1>/);
+  assert.match(html, /<h1>دانش‌نگار<\/h1>/);
   assert.match(html, /id="first-new"/);
   assert.doesNotMatch(html, /type="password"/);
 
