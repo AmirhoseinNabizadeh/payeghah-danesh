@@ -228,6 +228,14 @@ h1 { font-size: clamp(2.15rem, 5.2vw, 4.25rem); line-height: 1.27; font-weight: 
 .attachment-link { display: flex; justify-content: space-between; gap: 10px; color: var(--red); background: var(--red-soft); border-radius: 9px; padding: .6rem .9rem; font-weight: 700; overflow-wrap: anywhere; }
 .error-page { padding-block: 4rem; }
 .error-page p { margin-block: .7rem 1.1rem; }
+.history-list { display: grid; gap: 1rem; margin-block: 1.5rem; }
+.history-entry { border: 1px solid var(--line); background: var(--surface); padding: 1.25rem; border-radius: 14px; overflow-wrap: anywhere; min-width: 0; }
+.history-entry summary { cursor: pointer; color: var(--red); font-weight: 750; }
+.history-entry h2 { font-size: 1.2rem; margin-block: .75rem; }
+.history-entry .prose { margin-block: 1rem; }
+.run-status { display: flex; flex-wrap: wrap; gap: 1rem 2rem; }
+.run-status dt { font-size: .85rem; color: var(--muted); }
+.run-status dd { margin: 0; font-weight: 750; }
 
 footer { background: var(--ink); color: #e6dfdb; }
 .footer-inner { min-height: 92px; display: flex; flex-wrap: wrap; align-items: center; gap: 1.35rem; }

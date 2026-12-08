@@ -25,7 +25,7 @@ function followOldLink() {
 
 function displayResult() {
   const params = new URLSearchParams(location.search);
-  const message = { saved: 'تغییرات ذخیره شد.', published: 'مقاله منتشر شد.', deleted: 'مقاله حذف شد.' }[params.get('result')];
+  const message = { saved: 'تغییرات ذخیره شد.', published: 'مقاله منتشر شد.', deleted: 'مقاله به سطل زباله منتقل شد.', restored: 'مقاله بازیابی شد.' }[params.get('result')];
   if (!message) return;
   showNotice(message);
   params.delete('result');
@@ -187,6 +187,21 @@ async function deleteArticle() {
 }
 
 document.querySelectorAll('[data-new]').forEach(button => button.addEventListener('click', () => openEditor()));
+document.querySelectorAll('[data-restore]').forEach(button => button.addEventListener('click', async () => {
+  if (busy) return;
+  if (button.dataset.revision && !window.confirm('این نسخه به‌عنوان نسخهٔ فعلی مقاله بازگردانی شود؟')) return;
+  busy = true;
+  button.disabled = true;
+  try {
+    const suffix = button.dataset.revision ? '/' + button.dataset.revision : '';
+    await request(button.dataset.restore + '/restore' + suffix, { method: 'POST' });
+    location.assign('/article/' + button.dataset.restore + '?result=restored');
+  } catch (error) {
+    showNotice(error.message);
+    busy = false;
+    button.disabled = false;
+  }
+}));
 document.querySelectorAll('[data-edit]').forEach(button => button.addEventListener('click', () => openEditor(button.dataset.edit)));
 document.querySelectorAll('[data-remove]').forEach(button => button.addEventListener('click', () => {
   removing = button.dataset.remove;

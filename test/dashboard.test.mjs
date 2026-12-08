@@ -95,7 +95,7 @@ test('direct article pages render readable Markdown, media, and a real not-found
   assert.equal((await visit(store, '/article/' + randomUUID())).status, 404);
 });
 
-test('multipart uploads stay with the article, serve byte ranges, and are removed with it', async () => {
+test('multipart uploads stay with article history and survive moving to trash', async () => {
   const store = openStore(':memory:');
   const id = randomUUID();
   const path = '/api/articles/' + id;
@@ -115,7 +115,49 @@ test('multipart uploads stay with the article, serve byte ranges, and are remove
   const other = '/api/articles/' + randomUUID();
   assert.equal((await visit(store, other, 'POST', { ...article, media: saved.media })).status, 400);
   assert.equal((await visit(store, path, 'DELETE')).status, 200);
-  assert.equal((await visit(store, mediaPath)).status, 404);
+  assert.equal((await visit(store, mediaPath)).status, 200);
+  assert.equal((await visit(store, path + '/restore', 'POST')).status, 200);
+  assert.deepEqual((await (await visit(store, path)).json()).article.media, saved.media);
+});
+
+test('deletion retries and revision restores preserve prior versions and original dates', async () => {
+  const store = openStore(':memory:');
+  const id = randomUUID();
+  const path = '/api/articles/' + id;
+  const original = { ...article, publishedAt: '2026-10-19T05:30:00.000Z' };
+  await visit(store, path, 'POST', original);
+  await visit(store, path, 'PUT', { ...article, title: 'نسخه دوم' });
+  const { articleHistory } = await import('../lib/articles.mjs');
+  const history = await articleHistory(store, id);
+  assert.equal(history.length, 1);
+  assert.equal(history[0].article.title, article.title);
+  assert.equal((await visit(store, path + '/restore/' + history[0].revisionId, 'POST')).status, 200);
+  const restored = (await (await visit(store, path)).json()).article;
+  assert.equal(restored.title, article.title);
+  assert.equal(restored.publishedAt, original.publishedAt);
+  assert.equal((await articleHistory(store, id)).length, 2);
+  await visit(store, path, 'DELETE');
+  await visit(store, path, 'DELETE');
+  assert.equal((await articleHistory(store, id)).length, 3);
+  assert.equal((await visit(store, '/article/' + id)).status, 404);
+  assert.match(await (await visit(store, '/trash')).text(), /بازیابی مقاله/);
+  await visit(store, path, 'POST', original);
+  assert.equal((await visit(store, path)).status, 404);
+  await visit(store, path + '/restore', 'POST');
+  assert.equal((await visit(store, path)).status, 200);
+  assert.equal((await articleHistory(store, id)).length, 4);
+});
+
+test('agent run reports are updated idempotently and reflect independent delivery outcomes', async () => {
+  const store = openStore(':memory:');
+  const report = { id: randomUUID(), startedAt: '2026-12-08T05:30:00.000Z', status: 'running', email: 'pending', publication: 'running', articleIds: [], message: 'در حال آماده‌سازی' };
+  assert.equal((await visit(store, '/api/agent-runs', 'POST', report)).status, 200);
+  assert.equal((await visit(store, '/api/agent-runs', 'POST', { ...report, status: 'partial', email: 'succeeded', publication: 'failed' })).status, 200);
+  const { runs } = await (await visit(store, '/api/agent-runs')).json();
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0].email, 'succeeded');
+  assert.equal(runs[0].publication, 'failed');
+  assert.match(await (await visit(store, '/agent')).text(), /بخشی ناموفق/);
 });
 
 test('archive categories cover legacy content and agent articles while preserving an editor selection', async () => {
