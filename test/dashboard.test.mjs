@@ -7,6 +7,30 @@ import { openStore } from '../lib/store.mjs';
 const origin = 'https://knowledge.example';
 const article = { title: 'مقالهٔ آزمایشی', summary: '', body: 'متن فارسی' };
 
+test('full text, related articles and review decisions follow the published revision', async () => {
+  const store = openStore(':memory:');
+  const id = randomUUID();
+  const related = randomUUID();
+  const path = '/api/articles/' + id;
+  const review = '/api/reviews/' + id;
+  const published = { title: 'برنامه انتقال سرویس', summary: 'روش مدیریت مهاجرت', body: '## شروع\n\nکلیدواژهٔ منحصربه‌فرد', category: 'digital' };
+  await visit(store, path, 'POST', published);
+  await visit(store, '/api/articles/' + related, 'POST', { ...published, title: 'آزمون بازیابی سرویس', body: 'متنی دیگر' });
+  const archive = await (await visit(store, '/?q=' + encodeURIComponent('منحصربه‌فرد'))).text();
+  assert.match(archive, /۱ مقاله/);
+  const page = await (await visit(store, '/article/' + id)).text();
+  assert.match(page, /مطالب مرتبط/);
+  assert.ok(page.includes('/article/' + related));
+  const { reviewFingerprint: fingerprint } = await (await visit(store, path)).json();
+  assert.equal((await visit(store, review, 'POST', { fingerprint, findings: [{ kind: 'sources', message: 'منبع لازم است', anchor: 'section-1' }] })).status, 200);
+  assert.match(await (await visit(store, '/reviews')).text(), /منبع لازم است/);
+  assert.equal((await visit(store, review, 'PUT', { fingerprint, decision: 'accepted' })).status, 200);
+  assert.match(await (await visit(store, '/reviews?status=accepted')).text(), /برنامه انتقال سرویس/);
+  await visit(store, path, 'PUT', { ...published, body: 'نسخهٔ تغییرکرده' });
+  assert.equal((await visit(store, review, 'PUT', { fingerprint, decision: 'rejected' })).status, 409);
+  assert.equal((await (await visit(store, review)).json()).review.decision, 'pending');
+});
+
 function visit(store, path, method = 'GET', body, headers = {}) {
   return handle(new Request(origin + path, {
     method,

@@ -187,6 +187,25 @@ async function deleteArticle() {
 }
 
 document.querySelectorAll('[data-new]').forEach(button => button.addEventListener('click', () => openEditor()));
+document.querySelectorAll('[data-decision]').forEach(button => button.addEventListener('click', async () => {
+  const card = button.closest('[data-review]');
+  const buttons = card.querySelectorAll('[data-decision]');
+  const error = card.querySelector('[data-review-error]');
+  buttons.forEach(item => { item.disabled = true; });
+  error.textContent = '';
+  try {
+    const response = await fetch('/api/reviews/' + card.dataset.review, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fingerprint: card.dataset.fingerprint, decision: button.dataset.decision }),
+    });
+    if (!response.ok) throw new Error((await response.json()).error);
+    location.reload();
+  } catch (failure) {
+    error.textContent = failure.message;
+    buttons.forEach(item => { item.disabled = false; });
+  }
+}));
 document.querySelectorAll('[data-restore]').forEach(button => button.addEventListener('click', async () => {
   if (busy) return;
   if (button.dataset.revision && !window.confirm('این نسخه به‌عنوان نسخهٔ فعلی مقاله بازگردانی شود؟')) return;
