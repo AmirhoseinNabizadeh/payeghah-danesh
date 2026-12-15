@@ -6,6 +6,7 @@ import { openStore } from './lib/store.mjs';
 import { maxArticleMediaBytes } from './lib/media.mjs';
 
 const production = process.env.KNOWLEDGE_HOSTED === '1';
+const publicOrigin = process.env.KNOWLEDGE_PUBLIC_ORIGIN ? new URL(process.env.KNOWLEDGE_PUBLIC_ORIGIN).origin : undefined;
 const directory = resolve(process.env.KNOWLEDGE_DATA_DIR || '.data');
 const limit = 262144;
 const mountInfo = production ? await readFile('/proc/self/mountinfo', 'utf8') : '';
@@ -46,7 +47,7 @@ createServer(async (incoming, outgoing) => {
       if (options.body === null) return send(outgoing, 413, 'متن درخواست از حد مجاز بزرگ‌تر است.');
     }
 
-    const response = await handle(new Request(url, options), store);
+    const response = await handle(new Request(url, options), store, publicOrigin);
     outgoing.writeHead(response.status, Object.fromEntries(response.headers));
     outgoing.end(Buffer.from(await response.arrayBuffer()));
   } catch (error) {

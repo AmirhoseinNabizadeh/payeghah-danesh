@@ -7,6 +7,7 @@
   "health_path": "/healthz",
   "env": {
     "KNOWLEDGE_HOSTED": "1",
-    "KNOWLEDGE_DATA_DIR": "/var/lib/knowledge"
+    "KNOWLEDGE_DATA_DIR": "/var/lib/knowledge",
+    "KNOWLEDGE_PUBLIC_ORIGIN": "https://payeghah-danesh-1206.gerdoo.app"
   }
 }

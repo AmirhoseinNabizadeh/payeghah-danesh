@@ -39,6 +39,56 @@ function visit(store, path, method = 'GET', body, headers = {}) {
   }), store);
 }
 
+test('public articles and sitemap share canonical URLs and exclude trash', async () => {
+  const store = openStore(':memory:');
+  const id = randomUUID();
+  const archived = randomUUID();
+  for (const articleId of [id, archived]) await visit(store, '/api/articles/' + articleId, 'POST', article);
+  await visit(store, '/api/articles/' + archived, 'DELETE');
+  const publicOrigin = 'https://public.example';
+  const path = '/article/' + id;
+  const live = (path, method = 'GET') => handle(new Request(origin + path, { method }), store, publicOrigin);
+  const page = await live(path + '/?campaign=example');
+  assert.equal(page.headers.get('x-robots-tag'), null);
+  assert.ok((await page.text()).includes('<link rel="canonical" href="' + publicOrigin + path + '">'));
+  const head = await live(path, 'HEAD');
+  assert.equal(head.headers.get('x-robots-tag'), null);
+  assert.equal(await head.text(), '');
+  const main = await live('/');
+  assert.equal(main.headers.get('x-robots-tag'), null);
+  assert.ok((await main.text()).includes('<link rel="canonical" href="' + publicOrigin + '/">'));
+  const sitemap = await live('/sitemap.xml');
+  assert.match(sitemap.headers.get('content-type'), /application\/xml/);
+  const xml = await sitemap.text();
+  assert.ok(xml.includes('<loc>' + publicOrigin + path + '</loc>'));
+  assert.ok(xml.includes('<lastmod>'));
+  assert.ok(!xml.includes(archived));
+  assert.ok((await (await live('/robots.txt')).text()).includes('Sitemap: ' + publicOrigin + '/sitemap.xml'));
+  for (const hidden of ['/reviews', '/agent', '/trash', path + '/history', '/?q=example', '/api/articles', '/article/' + archived]) {
+    assert.match((await live(hidden)).headers.get('x-robots-tag'), /noindex/);
+  }
+  assert.equal((await live('/article/' + archived)).status, 404);
+});
+
+test('SEO checklist recalculates edits without setting the review decision', async () => {
+  const store = openStore(':memory:');
+  const id = randomUUID();
+  const path = '/api/articles/' + id;
+  const review = '/api/reviews/' + id;
+  await visit(store, path, 'POST', article);
+  await visit(store, '/api/articles/' + randomUUID(), 'POST', article);
+  const initial = await (await visit(store, review)).json();
+  assert.deepEqual(initial.seo.map(check => check.passed), [false, false, false, false]);
+  await visit(store, path, 'PUT', {
+    title: 'راهنمای تنظیمات تازه', summary: 'توضیح مستقل دربارهٔ تنظیمات',
+    body: '## مراحل\n\n![تصویر تنظیمات](https://example.com/image.png)',
+  });
+  const revised = await (await visit(store, review)).json();
+  assert.deepEqual(revised.seo.map(check => check.passed), [true, true, true, true]);
+  assert.equal(revised.review.decision, 'pending');
+  assert.match(await (await visit(store, '/reviews')).text(), /چک‌لیست سئو · ۴ از ۴ مورد/);
+});
+
 test('anonymous visitors can open the dashboard and use all article actions', async () => {
   const store = openStore(':memory:');
   store.setJSON('owner', { legacy: true }, { onlyIfNew: true });
