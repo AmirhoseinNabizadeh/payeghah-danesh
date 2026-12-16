@@ -242,7 +242,13 @@ if (setupCode && location.hash) {
   history.replaceState(null, '', location.pathname);
 }
 const contents = document.querySelector('details.contents');
-if (contents && matchMedia('(max-width: 710px)').matches) contents.open = false;
+if (contents) {
+  const compact = matchMedia('(max-width: 710px)');
+  if (compact.matches) contents.open = false;
+  contents.querySelector('nav').addEventListener('click', event => {
+    if (compact.matches && event.target.closest('a')) contents.open = false;
+  });
+}
 $('copy-link')?.addEventListener('click', async event => {
   const button = event.currentTarget;
   try {

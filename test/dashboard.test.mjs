@@ -212,8 +212,9 @@ test('imported article dates determine order and survive retries and edits', asy
 test('direct article pages render readable Markdown, media, and a real not-found status', async () => {
   const store = openStore(':memory:');
   const id = randomUUID();
-  const body = '## بخش اول\n\nمتن **پررنگ** و [منبع](https://example.com/)\n\n## بخش دوم\n\n<script>ignored</script>';
+  const body = '## بخش اول\n\nمتن **پررنگ** و [منبع](https://example.com/)\n\n![نمودار نمونه](https://example.com/chart.png)\n\nنمودار نمونه\n\n## بخش دوم\n\n<script>ignored</script>';
   const media = [
+    { kind: 'image', url: 'https://example.com/chart.png', label: 'نمودار نمونه' },
     { kind: 'audio', url: 'https://example.com/episode.mp3', label: 'نسخهٔ صوتی' },
     { kind: 'video', url: 'https://youtu.be/aqz-KE-bpKQ', label: 'ویدیو' },
     { kind: 'link', url: 'https://example.com/source', label: 'پیوند تکمیلی' },
@@ -227,6 +228,9 @@ test('direct article pages render readable Markdown, media, and a real not-found
   assert.match(content, /<h1>مقالهٔ آزمایشی<\/h1>/);
   assert.match(content, /<h2 id="section-1">بخش اول<\/h2>/);
   assert.match(content, /<strong>پررنگ<\/strong>/);
+  assert.equal((content.match(/<img src="https:\/\/example\.com\/chart\.png"/g) ?? []).length, 1);
+  assert.match(content, /<figcaption><span>نمودار نمونه<\/span><a class="image-original" href="https:\/\/example\.com\/chart\.png"/);
+  assert.doesNotMatch(content, /<p>نمودار نمونه<\/p>/);
   assert.match(content, /<audio src="https:\/\/example\.com\/episode\.mp3"/);
   assert.match(content, /youtube-nocookie\.com\/embed\/aqz-KE-bpKQ/);
   assert.match(content, /href="https:\/\/example\.com\/source"/);
