@@ -310,7 +310,7 @@ test('archive categories cover legacy content and agent articles while preservin
   const { articles } = await (await visit(store, '/api/articles')).json();
   assert.deepEqual(articles.map(item => item.category), ['data', 'energy']);
   const energy = await (await visit(store, '/?category=energy&q=' + encodeURIComponent('برق'))).text();
-  assert.match(energy, /aria-current="true">\s*انرژی و پایداری/);
+  assert.match(energy, /aria-current="true">\s*<span class="filter-label">انرژی و پایداری<\/span>/);
   assert.ok(energy.includes('/article/' + legacy.id));
   assert.doesNotMatch(energy, new RegExp('class="article-card topic-data"'));
   assert.equal((await visit(store, api, 'PUT', { ...generated, category: 'platforms' })).status, 200);
