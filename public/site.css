@@ -428,6 +428,14 @@ dialog { padding: clamp(1rem, 4vw, 1.65rem); width: min(730px, calc(100% - 24px)
 dialog::backdrop { background: #1b1b1b9c; }
 #confirmation { width: min(440px, calc(100% - 24px)); }
 #confirmation > p { margin-block-start: .65rem; overflow-wrap: anywhere; }
+.danger-outline { min-height: 44px; border-color: #e8bec9; color: var(--red-dark); background: var(--red-soft); }
+.danger-outline:hover, .danger-outline:focus-visible { background: #f1dbe3; }
+#purge-dialog { width: min(460px, calc(100% - 24px)); border-block-start: 4px solid var(--red); }
+#purge-dialog h2 { color: var(--red-dark); }
+#purge-dialog > p { margin-block-start: .55rem; }
+.purge-title { padding: .6rem .75rem; background: var(--red-soft); color: var(--red-dark); border-radius: 9px; font-weight: 750; overflow-wrap: anywhere; }
+#purge-title-input { min-height: 46px; }
+#purge-dialog .button { min-height: 44px; }
 .dialog-top { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
 .dialog-top h2 { font-size: 1.45rem; }
 .close { width: 42px; padding: 0; font-size: 1.3rem; }

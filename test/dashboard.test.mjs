@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { handle } from '../lib/site.mjs';
 import { openStore } from '../lib/store.mjs';
 import { createAuth } from '../lib/auth.mjs';
+import { saveReview } from '../lib/reviews.mjs';
 
 const origin = 'https://knowledge.example';
 const article = { title: 'مقالهٔ آزمایشی', summary: '', body: 'متن فارسی' };
@@ -131,7 +132,7 @@ test('management writes require a valid session and same origin, or scoped agent
   assert.match(await setupPage.text(), /name="code" type="password"/);
   assert.equal((await request('/article/' + id + '/history')).headers.get('Location'), '/signin');
   for (const [path, method] of [[api, 'POST'], [api, 'PUT'], [api, 'DELETE'], [api + '/restore', 'POST'],
-    ['/api/reviews/' + id, 'POST'], ['/api/reviews/' + id, 'PUT'], ['/api/agent-runs', 'POST']]) {
+    ['/api/reviews/' + id, 'POST'], ['/api/reviews/' + id, 'PUT'], [api + '/purge', 'POST'], ['/api/agent-runs', 'POST']]) {
     assert.equal((await request(path, { method })).status, 401);
   }
   const agent = { ...headers, Authorization: 'Bearer ' + token };
@@ -146,6 +147,7 @@ test('management writes require a valid session and same origin, or scoped agent
     fingerprint: reviewFingerprint, decision: 'accepted',
   }) })).status, 401);
   assert.equal((await request(api, { method: 'DELETE', headers: agent })).status, 401);
+  assert.equal((await request(api + '/purge', { method: 'POST', headers: agent, body: JSON.stringify({ title: article.title }) })).status, 401);
   const password = 'a strong secret for testing';
   const setup = await request('/setup', { method: 'POST', headers: { Origin: origin },
     body: new URLSearchParams({ password, confirm: password, code }) });
@@ -289,6 +291,45 @@ test('deletion retries and revision restores preserve prior versions and origina
   await visit(store, path + '/restore', 'POST');
   assert.equal((await visit(store, path)).status, 200);
   assert.equal((await articleHistory(store, id)).length, 4);
+});
+
+test('permanent deletion requires the current trash title and preserves other articles and shared media', async () => {
+  const store = openStore(':memory:');
+  const id = randomUUID();
+  const other = randomUUID();
+  const reference = randomUUID();
+  const api = '/api/articles/' + id;
+  const purge = api + '/purge';
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0Z8AAAAASUVORK5CYII=', 'base64');
+  const form = new FormData();
+  form.append('article', JSON.stringify({ ...article, media: [{ kind: 'image', label: '' }, { kind: 'image', label: '' }] }));
+  for (const index of [0, 1]) form.append('file-' + index, new File([png], 'photo.png', { type: 'image/png' }));
+  assert.equal((await handle(new Request(origin + api, { method: 'POST', headers: { Origin: origin }, body: form }), store, undefined, testAdmin)).status, 200);
+  const published = await (await visit(store, api)).json();
+  const [unshared, shared] = published.article.media.map(item => '/media/' + item.fileId);
+  await visit(store, '/api/articles/' + other, 'POST', { ...article, title: 'مقالهٔ دوم در سطل زباله' });
+  const remaining = { ...article, title: 'مقالهٔ عمومی مستقل', body: '![تصویر پیوندخورده](' + shared + ')' };
+  await visit(store, '/api/articles/' + reference, 'POST', remaining);
+  await visit(store, '/api/reviews/' + id, 'POST', { fingerprint: published.reviewFingerprint, findings: [] });
+  assert.equal((await visit(store, purge, 'POST', { title: article.title })).status, 409);
+  await visit(store, api, 'DELETE');
+  await visit(store, '/api/articles/' + other, 'DELETE');
+  assert.equal((await visit(store, purge, 'POST', { title: 'مقالهٔ دوم در سطل زباله' })).status, 400);
+  assert.equal((await visit(store, unshared)).status, 200);
+  assert.equal((await visit(store, purge, 'POST', { title: article.title })).status, 200);
+  assert.equal((await visit(store, purge, 'POST', { title: article.title })).status, 404);
+  assert.equal((await visit(store, api + '/restore', 'POST')).status, 404);
+  assert.equal((await visit(store, api, 'POST', article)).status, 410);
+  assert.equal((await visit(store, '/article/' + id + '/history')).status, 404);
+  assert.equal((await visit(store, unshared)).status, 404);
+  assert.equal((await visit(store, shared)).status, 200);
+  assert.equal(store.get('review:' + id), null);
+  assert.equal(await saveReview(store, published.article, 'POST', { fingerprint: published.reviewFingerprint, findings: [] }), 410);
+  assert.equal(store.get('review:' + id), null);
+  const trash = await (await visit(store, '/trash')).text();
+  assert.ok(trash.includes('data-purge="' + other + '"'));
+  assert.ok(!trash.includes(id));
+  assert.equal((await (await visit(store, '/api/articles/' + reference)).json()).article.body, remaining.body);
 });
 
 test('agent run reports are updated idempotently and reflect independent delivery outcomes', async () => {

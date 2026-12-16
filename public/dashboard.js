@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id);
 const editor = $('editor');
 const confirmation = $('confirmation');
+const purgeDialog = $('purge-dialog');
 const attachments = $('media-items');
 const queuedFiles = new WeakMap();
 const maxFileBytes = 12 * 1024 * 1024;
@@ -15,6 +16,7 @@ const kinds = {
 let serial = 0;
 let editing;
 let removing;
+let purging;
 let busy = false;
 
 function showNotice(message) {
@@ -28,7 +30,7 @@ function followOldLink() {
 
 function displayResult() {
   const params = new URLSearchParams(location.search);
-  const message = { saved: 'تغییرات ذخیره شد.', published: 'مقاله منتشر شد.', deleted: 'مقاله به سطل زباله منتقل شد.', restored: 'مقاله بازیابی شد.' }[params.get('result')];
+  const message = { saved: 'تغییرات ذخیره شد.', published: 'مقاله منتشر شد.', deleted: 'مقاله به سطل زباله منتقل شد.', restored: 'مقاله بازیابی شد.', purged: 'مقاله برای همیشه حذف شد.' }[params.get('result')];
   if (!message) return;
   showNotice(message);
   params.delete('result');
@@ -274,6 +276,41 @@ document.querySelectorAll('[data-remove]').forEach(button => button.addEventList
   $('delete-error').textContent = '';
   confirmation.showModal();
 }));
+document.querySelectorAll('[data-purge]').forEach(button => button.addEventListener('click', () => {
+  if (busy) return;
+  purging = { id: button.dataset.purge, title: button.dataset.title };
+  $('purge-title').textContent = purging.title;
+  $('purge-title-input').value = '';
+  $('purge-submit').disabled = true;
+  $('purge-error').textContent = '';
+  purgeDialog.showModal();
+}));
+$('purge-title-input')?.addEventListener('input', event => {
+  $('purge-submit').disabled = event.target.value !== purging?.title;
+  $('purge-error').textContent = '';
+});
+$('purge-form')?.addEventListener('submit', async event => {
+  event.preventDefault();
+  const title = $('purge-title-input').value;
+  if (busy || !purging || title !== purging.title) return;
+  busy = true;
+  $('purge-submit').disabled = true;
+  $('purge-title-input').readOnly = true;
+  $('purge-error').textContent = '';
+  try {
+    await request(purging.id + '/purge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title }),
+    });
+    location.replace('/trash?result=purged');
+  } catch (error) {
+    $('purge-error').textContent = error.message;
+    $('purge-title-input').readOnly = false;
+    $('purge-submit').disabled = false;
+    busy = false;
+  }
+});
 document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => {
   if (!busy) $(button.dataset.close).close();
 }));
@@ -300,7 +337,7 @@ editor?.addEventListener('close', () => {
   [...attachments.children].forEach(clearMediaPreview);
   attachments.replaceChildren();
 });
-[editor, confirmation].forEach(dialog => dialog?.addEventListener('cancel', event => { if (busy) event.preventDefault(); }));
+[editor, confirmation, purgeDialog].forEach(dialog => dialog?.addEventListener('cancel', event => { if (busy) event.preventDefault(); }));
 $('article-form')?.addEventListener('submit', saveArticle);
 $('confirm-delete')?.addEventListener('click', deleteArticle);
 const setupCode = $('setup-code');
