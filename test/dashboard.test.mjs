@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { handle } from '../lib/site.mjs';
 import { openStore } from '../lib/store.mjs';
+import { createAuth } from '../lib/auth.mjs';
 
 const origin = 'https://knowledge.example';
 const article = { title: 'مقالهٔ آزمایشی', summary: '', body: 'متن فارسی' };
+const testAdmin = { isAdmin: () => true };
 
 test('full text, related articles and review decisions follow the published revision', async () => {
   const store = openStore(':memory:');
@@ -34,9 +36,9 @@ test('full text, related articles and review decisions follow the published revi
 function visit(store, path, method = 'GET', body, headers = {}) {
   return handle(new Request(origin + path, {
     method,
-    headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
+    headers: { Origin: origin, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
-  }), store);
+  }), store, undefined, testAdmin);
 }
 
 test('public articles and sitemap share canonical URLs and exclude trash', async () => {
@@ -47,7 +49,7 @@ test('public articles and sitemap share canonical URLs and exclude trash', async
   await visit(store, '/api/articles/' + archived, 'DELETE');
   const publicOrigin = 'https://public.example';
   const path = '/article/' + id;
-  const live = (path, method = 'GET') => handle(new Request(origin + path, { method }), store, publicOrigin);
+  const live = (path, method = 'GET') => handle(new Request(origin + path, { method }), store, publicOrigin, testAdmin);
   const page = await live(path + '/?campaign=example');
   assert.equal(page.headers.get('x-robots-tag'), null);
   assert.ok((await page.text()).includes('<link rel="canonical" href="' + publicOrigin + path + '">'));
@@ -89,7 +91,7 @@ test('SEO checklist recalculates edits without setting the review decision', asy
   assert.match(await (await visit(store, '/reviews')).text(), /چک‌لیست سئو · ۴ از ۴ مورد/);
 });
 
-test('anonymous visitors can open the dashboard and use all article actions', async () => {
+test('administrators can open the dashboard and use article actions', async () => {
   const store = openStore(':memory:');
   store.setJSON('owner', { legacy: true }, { onlyIfNew: true });
 
@@ -112,13 +114,41 @@ test('anonymous visitors can open the dashboard and use all article actions', as
   assert.deepEqual((await (await visit(store, collection)).json()).articles, []);
 });
 
-test('old login pages return visitors to the dashboard', async () => {
+test('management writes require a valid session and same origin, or scoped agent access', async () => {
   const store = openStore(':memory:');
-  for (const route of ['/signin', '/signout', '/setup']) {
-    const response = await visit(store, route, 'POST', {}, { Origin: 'null' });
-    assert.equal(response.status, 303);
-    assert.equal(response.headers.get('Location'), '/');
+  const code = 'a'.repeat(64);
+  const token = 'b'.repeat(64);
+  const hash = value => createHash('sha256').update(value).digest('hex');
+  const auth = createAuth({ setupHash: hash(code), setupUntil: new Date(Date.now() + 10_000).toISOString(), agentHash: hash(token) });
+  const request = (path, args) => handle(new Request(origin + path, args), store, origin, auth);
+  const id = randomUUID();
+  const api = '/api/articles/' + id;
+  const headers = { 'Content-Type': 'application/json' };
+  assert.doesNotMatch(await (await request('/')).text(), /data-new|id="editor"/);
+  assert.equal((await request('/trash')).headers.get('Location'), '/signin');
+  assert.equal((await request('/article/' + id + '/history')).headers.get('Location'), '/signin');
+  for (const [path, method] of [[api, 'POST'], [api, 'PUT'], [api, 'DELETE'], [api + '/restore', 'POST'],
+    ['/api/reviews/' + id, 'POST'], ['/api/reviews/' + id, 'PUT'], ['/api/agent-runs', 'POST']]) {
+    assert.equal((await request(path, { method })).status, 401);
   }
+  const agent = { ...headers, Authorization: 'Bearer ' + token };
+  assert.equal((await request(api, { method: 'POST', headers: agent, body: JSON.stringify(article) })).status, 200);
+  assert.equal((await request(api, { method: 'DELETE', headers: agent })).status, 401);
+  const password = 'a strong secret for testing';
+  const setup = await request('/setup', { method: 'POST', headers: { Origin: origin },
+    body: new URLSearchParams({ password, confirm: password, code }) });
+  assert.equal(setup.status, 303);
+  assert.match(setup.headers.get('Set-Cookie'), /__Host-kb-session=.*HttpOnly; SameSite=Strict; Max-Age=28800; Secure/);
+  assert.equal((await request('/setup')).headers.get('Location'), '/signin');
+  const Cookie = setup.headers.get('Set-Cookie').split(';')[0];
+  assert.doesNotMatch(JSON.stringify(store.get('admin-credential')), /a strong secret/);
+  assert.match(await (await request('/article/' + id, { headers: { Cookie } })).text(), /data-edit/);
+  assert.equal((await request(api, { method: 'DELETE', headers: { Cookie } })).status, 403);
+  assert.equal((await request(api, { method: 'DELETE', headers: { Cookie, Origin: origin } })).status, 200);
+  assert.equal((await request('/signout', { method: 'POST', headers: { Cookie, Origin: origin } })).status, 303);
+  assert.equal((await request(api + '/restore', { method: 'POST', headers: { Cookie, Origin: origin } })).status, 401);
+  const signIn = await request('/signin', { method: 'POST', headers: { Origin: origin }, body: new URLSearchParams({ password }) });
+  assert.equal(signIn.status, 303);
 });
 
 test('other websites cannot send cross-origin mutations through a browser', async () => {
@@ -177,7 +207,7 @@ test('multipart uploads stay with article history and survive moving to trash', 
   const data = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0Z8AAAAASUVORK5CYII=', 'base64');
   form.append('article', JSON.stringify({ ...article, media: [{ kind: 'image', label: 'توضیح عکس' }] }));
   form.append('file-0', new File([data], 'photo.png', { type: 'image/png' }));
-  assert.equal((await handle(new Request(origin + path, { method: 'POST', body: form }), store)).status, 200);
+  assert.equal((await handle(new Request(origin + path, { method: 'POST', headers: { Origin: origin }, body: form }), store, undefined, testAdmin)).status, 200);
   const saved = (await (await visit(store, path)).json()).article;
   const mediaPath = '/media/' + saved.media[0].fileId;
   const file = await visit(store, mediaPath, 'GET', undefined, { Range: 'bytes=0-7' });

@@ -4,9 +4,15 @@ import { join, resolve } from 'node:path';
 import { handle } from './lib/site.mjs';
 import { openStore } from './lib/store.mjs';
 import { maxArticleMediaBytes } from './lib/media.mjs';
+import { createAuth } from './lib/auth.mjs';
 
 const production = process.env.KNOWLEDGE_HOSTED === '1';
 const publicOrigin = process.env.KNOWLEDGE_PUBLIC_ORIGIN ? new URL(process.env.KNOWLEDGE_PUBLIC_ORIGIN).origin : undefined;
+const auth = createAuth({
+  setupHash: process.env.KNOWLEDGE_SETUP_HASH,
+  setupUntil: process.env.KNOWLEDGE_SETUP_UNTIL,
+  agentHash: process.env.KNOWLEDGE_AGENT_HASH,
+});
 const directory = resolve(process.env.KNOWLEDGE_DATA_DIR || '.data');
 const limit = 262144;
 const mountInfo = production ? await readFile('/proc/self/mountinfo', 'utf8') : '';
@@ -39,15 +45,21 @@ createServer(async (incoming, outgoing) => {
     if (incoming.url === '/healthz') return send(outgoing, 200, store ? 'ready' : 'waiting for persistent storage');
     if (!store) return send(outgoing, 503, 'دیسک ماندگار پایگاه دانش هنوز متصل نیست.');
     const protocol = production ? 'https' : 'http';
-    const url = new URL(protocol + '://' + incoming.headers.host + incoming.url);
+    const url = new URL((publicOrigin || protocol + '://' + incoming.headers.host) + incoming.url);
     const options = { method: incoming.method, headers: incoming.headers };
     if (!['GET', 'HEAD'].includes(incoming.method)) {
       const multipart = incoming.headers['content-type']?.startsWith('multipart/form-data;');
+      if (multipart) {
+        const probe = new Request(url, options);
+        const adminUpload = probe.headers.get('Origin') === url.origin && auth.isAdmin(probe, store);
+        if (!adminUpload && !auth.isAgent(probe)) return send(outgoing, 401, 'برای بارگذاری وارد حساب مدیریت شوید.');
+      }
       options.body = await receiveBody(incoming, multipart ? maxArticleMediaBytes + limit : limit);
       if (options.body === null) return send(outgoing, 413, 'متن درخواست از حد مجاز بزرگ‌تر است.');
     }
 
-    const response = await handle(new Request(url, options), store, publicOrigin);
+    const response = await handle(new Request(url, options), store, publicOrigin, auth);
+    if (production) response.headers.set('Strict-Transport-Security', 'max-age=31536000');
     outgoing.writeHead(response.status, Object.fromEntries(response.headers));
     outgoing.end(Buffer.from(await response.arrayBuffer()));
   } catch (error) {

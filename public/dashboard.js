@@ -233,9 +233,16 @@ document.querySelectorAll('[data-close]').forEach(button => button.addEventListe
 }));
 document.querySelectorAll('[data-add-media]').forEach(button => button.addEventListener('click', () => addMedia({ kind: button.dataset.addMedia }, true)));
 document.querySelectorAll('[data-format]').forEach(button => button.addEventListener('click', () => formatBody(button.dataset.format)));
-[editor, confirmation].forEach(dialog => dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); }));
-$('article-form').addEventListener('submit', saveArticle);
-$('confirm-delete').addEventListener('click', deleteArticle);
+[editor, confirmation].forEach(dialog => dialog?.addEventListener('cancel', event => { if (busy) event.preventDefault(); }));
+$('article-form')?.addEventListener('submit', saveArticle);
+$('confirm-delete')?.addEventListener('click', deleteArticle);
+const setupCode = $('setup-code');
+if (setupCode && location.hash) {
+  setupCode.value = location.hash.slice(1);
+  history.replaceState(null, '', location.pathname);
+}
+const contents = document.querySelector('details.contents');
+if (contents && matchMedia('(max-width: 710px)').matches) contents.open = false;
 $('copy-link')?.addEventListener('click', async event => {
   const button = event.currentTarget;
   try {

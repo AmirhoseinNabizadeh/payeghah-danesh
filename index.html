@@ -3,27 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f3ef">
+  <meta name="theme-color" content="#faf9f7">
   <meta name="description" content="<!-- DESCRIPTION -->">
   <!-- CANONICAL -->
   <title><!-- TITLE --></title>
   <link rel="preload" href="/assets/vazirmatn.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/site.css">
-  <script src="/assets/dashboard.js" defer></script>
+  <link rel="stylesheet" href="/assets/site.css?v=2.7">
+  <script src="/assets/dashboard.js?v=2.7" defer></script>
 </head>
 <body>
   <a class="skip" href="#content">پرش به محتوا</a>
-  <header class="masthead wrap">
+  <header class="site-header"><div class="masthead wrap">
     <a class="brand" href="/" aria-label="پایگاه دانش، خانه"><span class="brand-icon" aria-hidden="true"></span>پایگاه دانش</a>
     <nav aria-label="صفحه‌های اصلی">
       <a href="/">خانه</a>
       <a href="/#archive">آرشیو مقاله‌ها</a>
-      <a href="/trash">سطل زباله</a>
-      <a href="/agent">وضعیت ایجنت</a>
-      <a href="/reviews">صف بررسی</a>
+      <!-- MANAGEMENT -->
     </nav>
-    <button class="button" type="button" data-new><span aria-hidden="true">+</span> مقالهٔ تازه</button>
-  </header>
+    <!-- ACCOUNT -->
+  </div></header>
   <main id="content">
     <p class="notice wrap" id="notice" role="status"></p>
     <!-- CONTENT -->
@@ -36,6 +34,7 @@
     </div>
   </footer>
 
+  <!-- ADMIN START -->
   <dialog id="editor" aria-labelledby="editor-title">
     <div class="dialog-top">
       <h2 id="editor-title">مقالهٔ تازه</h2>
@@ -87,5 +86,6 @@
       <button class="button" id="confirm-delete" type="button">حذف مقاله</button>
     </div>
   </dialog>
+  <!-- ADMIN END -->
 </body>
 </html>
