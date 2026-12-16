@@ -293,14 +293,34 @@ test('deletion retries and revision restores preserve prior versions and origina
 
 test('agent run reports are updated idempotently and reflect independent delivery outcomes', async () => {
   const store = openStore(':memory:');
+  const articleId = randomUUID();
+  const articleApi = '/api/articles/' + articleId;
+  const reviewApi = '/api/reviews/' + articleId;
+  await visit(store, articleApi, 'POST', article);
+  const { reviewFingerprint } = await (await visit(store, articleApi)).json();
+  await visit(store, reviewApi, 'POST', { fingerprint: reviewFingerprint, findings: [] });
+  await visit(store, reviewApi, 'PUT', { fingerprint: reviewFingerprint, decision: 'accepted' });
   const report = { id: randomUUID(), startedAt: '2026-12-08T05:30:00.000Z', status: 'running', email: 'pending', publication: 'running', articleIds: [], message: 'در حال آماده‌سازی' };
   assert.equal((await visit(store, '/api/agent-runs', 'POST', report)).status, 200);
-  assert.equal((await visit(store, '/api/agent-runs', 'POST', { ...report, status: 'partial', email: 'succeeded', publication: 'failed' })).status, 200);
+  assert.equal((await visit(store, '/api/agent-runs', 'POST', { ...report, status: 'partial', email: 'succeeded', publication: 'failed', articleIds: [articleId, randomUUID()] })).status, 200);
   const { runs } = await (await visit(store, '/api/agent-runs')).json();
   assert.equal(runs.length, 1);
   assert.equal(runs[0].email, 'succeeded');
   assert.equal(runs[0].publication, 'failed');
-  assert.match(await (await visit(store, '/agent')).text(), /بخشی ناموفق/);
+  const dashboard = await (await visit(store, '/agent')).text();
+  assert.match(dashboard, /بخشی ناموفق/);
+  assert.match(dashboard, /انتشار در سایت<\/dt><dd><span class="status-pill status-failed">ناموفق/);
+  assert.match(dashboard, /ارسال ایمیل<\/dt><dd><span class="status-pill status-succeeded">موفق/);
+  assert.match(dashboard, /۱ از ۲ ثبت شده/);
+  assert.ok(dashboard.includes('/reviews?status=accepted#review-' + articleId));
+  assert.match(dashboard, /مقاله در آرشیو عمومی در دسترس نیست/);
+  const queue = await (await visit(store, '/reviews?status=accepted')).text();
+  assert.ok(queue.includes('id="review-' + articleId + '"'));
+  assert.match(queue, /بررسی خودکار سایت/);
+  await visit(store, articleApi, 'PUT', { ...article, body: 'نسخهٔ جدید مقاله' });
+  const updated = await (await visit(store, '/agent')).text();
+  assert.match(updated, /۰ از ۲ ثبت شده/);
+  assert.ok(updated.includes('/reviews?status=pending#review-' + articleId));
 });
 
 test('archive categories cover legacy content and agent articles while preserving an editor selection', async () => {
