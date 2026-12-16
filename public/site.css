@@ -36,7 +36,7 @@ button { cursor: pointer; }
 .skip { position: absolute; z-index: 3; inset-block-start: 0; inset-inline-start: 1rem; background: var(--white); padding: .5rem 1rem; transform: translateY(-120%); }
 .skip:focus { transform: none; }
 
-.site-header { background: var(--white); border-block-end: 1px solid var(--line); }
+.site-header { background: var(--red-dark); color: var(--white); border-block-end: 1px solid var(--red); }
 .masthead {
   min-height: 78px;
   display: grid;
@@ -51,15 +51,17 @@ button { cursor: pointer; }
   height: 23px;
   border: 2px solid currentColor;
   border-radius: 4px 4px 4px 9px;
-  color: var(--red);
+  color: #f4d0db;
   background: linear-gradient(currentColor, currentColor) center 7px / 11px 2px no-repeat,
     linear-gradient(currentColor, currentColor) center 12px / 7px 2px no-repeat;
 }
 .masthead nav { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem; }
 .masthead nav a { text-decoration: none; padding: .5rem .7rem; border-radius: 8px; font-size: .94rem; font-weight: 630; }
-.masthead nav a:hover { background: var(--red-soft); color: var(--red); }
+.masthead nav a:hover { background: #ffffff21; }
+.site-header :focus-visible { outline-color: #fff; }
 .account { display: flex; gap: .45rem; align-items: center; }
-.login-link { color: var(--red-dark); white-space: nowrap; }
+.site-header .login-link, .site-header .account .chip { background: transparent; border-color: #ffffff80; color: var(--white); white-space: nowrap; }
+.site-header .login-link:hover, .site-header .account .chip:hover { background: #ffffff21; }
 
 .button, .chip {
   min-height: 42px;
@@ -292,7 +294,7 @@ dialog .actions { margin-block-start: 1rem; }
 }
 @media (max-width: 470px) {
   .masthead { grid-template-columns: 1fr auto; min-height: 0; padding-block: .55rem .35rem; gap: .25rem .55rem; }
-  .masthead nav { grid-row: 2; grid-column: 1 / -1; min-height: 42px; border-block-start: 1px solid var(--line); }
+  .masthead nav { grid-row: 2; grid-column: 1 / -1; min-height: 42px; border-block-start: 1px solid #ffffff36; }
   .masthead nav a { padding-inline: .47rem; }
   .masthead > .button { min-height: 48px; }
   .brand { min-height: 48px; font-size: 1rem; }

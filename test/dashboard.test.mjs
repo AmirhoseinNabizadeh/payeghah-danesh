@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomUUID, scryptSync } from 'node:crypto';
 import { test } from 'node:test';
 import { handle } from '../lib/site.mjs';
 import { openStore } from '../lib/store.mjs';
@@ -159,7 +159,7 @@ test('management writes require a valid session and same origin, or scoped agent
   assert.equal((await request(api, { method: 'DELETE', headers: { Cookie, Origin: origin } })).status, 200);
   assert.equal((await request('/signout', { method: 'POST', headers: { Cookie, Origin: origin } })).status, 303);
   assert.equal((await request(api + '/restore', { method: 'POST', headers: { Cookie, Origin: origin } })).status, 401);
-  const signIn = await request('/signin', { method: 'POST', headers: { Origin: origin }, body: new URLSearchParams({ password }) });
+  const signIn = await request('/signin', { method: 'POST', headers: { Origin: origin }, body: new URLSearchParams({ username: 'admin', password }) });
   assert.equal(signIn.status, 303);
 });
 
@@ -168,6 +168,29 @@ test('other websites cannot send cross-origin mutations through a browser', asyn
   const item = '/api/articles/' + randomUUID();
   assert.equal((await visit(store, item, 'POST', article, { Origin: 'https://elsewhere.example' })).status, 403);
   assert.equal((await visit(store, item, 'POST', article, { Origin: origin })).status, 200);
+});
+
+test('temporary admin access expires and is disabled by permanent setup', async () => {
+  const store = openStore(':memory:');
+  const auth = createAuth();
+  const username = 'temporary-test';
+  const password = 'fixture';
+  const salt = 'test-fixture-salt';
+  const hash = scryptSync(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 40 * 1024 * 1024 }).toString('hex');
+  store.setJSON('admin-temporary-credential', { username, salt, hash, expires: Date.now() + 60_000 }, { onlyIfNew: true });
+  const signIn = name => handle(new Request(origin + '/signin', {
+    method: 'POST', headers: { Origin: origin }, body: new URLSearchParams({ username: name, password }),
+  }), store, origin, auth);
+  assert.equal((await signIn('wrong')).status, 401);
+  const session = await signIn(username);
+  assert.equal(session.status, 303);
+  const headers = { Cookie: session.headers.get('Set-Cookie').split(';')[0] };
+  const temporary = store.getWithMetadata('admin-temporary-credential');
+  assert.ok(store.get('admin-session').expires <= temporary.data.expires);
+  store.setJSON('admin-temporary-credential', { ...temporary.data, expires: Date.now() - 1 }, { onlyIfMatch: temporary.etag });
+  assert.equal((await signIn(username)).status, 401);
+  store.setJSON('admin-credential', { username, salt, hash: '0'.repeat(128) }, { onlyIfNew: true });
+  assert.equal(auth.isAdmin(new Request(origin, { headers }), store), false);
 });
 
 test('imported article dates determine order and survive retries and edits', async () => {
