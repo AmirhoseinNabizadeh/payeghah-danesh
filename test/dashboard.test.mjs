@@ -126,6 +126,9 @@ test('management writes require a valid session and same origin, or scoped agent
   const headers = { 'Content-Type': 'application/json' };
   assert.doesNotMatch(await (await request('/')).text(), /data-new|id="editor"/);
   assert.equal((await request('/trash')).headers.get('Location'), '/signin');
+  const setupPage = await request('/setup');
+  assert.equal(setupPage.headers.get('Referrer-Policy'), 'same-origin');
+  assert.match(await setupPage.text(), /name="code" type="password"/);
   assert.equal((await request('/article/' + id + '/history')).headers.get('Location'), '/signin');
   for (const [path, method] of [[api, 'POST'], [api, 'PUT'], [api, 'DELETE'], [api + '/restore', 'POST'],
     ['/api/reviews/' + id, 'POST'], ['/api/reviews/' + id, 'PUT'], ['/api/agent-runs', 'POST']]) {
@@ -133,6 +136,15 @@ test('management writes require a valid session and same origin, or scoped agent
   }
   const agent = { ...headers, Authorization: 'Bearer ' + token };
   assert.equal((await request(api, { method: 'POST', headers: agent, body: JSON.stringify(article) })).status, 200);
+  const { reviewFingerprint } = await (await request(api)).json();
+  const review = '/api/reviews/' + id;
+  assert.equal((await request(review, { method: 'POST', headers: agent, body: JSON.stringify({
+    fingerprint: reviewFingerprint, findings: [],
+  }) })).status, 200);
+  assert.ok((await (await request(review)).json()).review.checkedAt);
+  assert.equal((await request(review, { method: 'PUT', headers: agent, body: JSON.stringify({
+    fingerprint: reviewFingerprint, decision: 'accepted',
+  }) })).status, 401);
   assert.equal((await request(api, { method: 'DELETE', headers: agent })).status, 401);
   const password = 'a strong secret for testing';
   const setup = await request('/setup', { method: 'POST', headers: { Origin: origin },
