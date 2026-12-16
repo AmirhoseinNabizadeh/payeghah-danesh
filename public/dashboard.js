@@ -2,6 +2,9 @@ const $ = id => document.getElementById(id);
 const editor = $('editor');
 const confirmation = $('confirmation');
 const attachments = $('media-items');
+const queuedFiles = new WeakMap();
+const maxFileBytes = 12 * 1024 * 1024;
+const maxArticleMediaBytes = 24 * 1024 * 1024;
 const idPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const kinds = {
   image: { label: 'عکس', accept: 'image/jpeg,image/png,image/gif,image/webp' },
@@ -42,9 +45,37 @@ async function request(id, options) {
   return response.json();
 }
 
-function addMedia(item, focus = false) {
+function selectedFile(row) {
+  return row.querySelector('[data-file]')?.files[0] ?? queuedFiles.get(row);
+}
+
+function clearMediaPreview(row) {
+  const preview = row.querySelector('[data-image-preview]');
+  if (preview?.dataset.objectUrl) {
+    URL.revokeObjectURL(preview.dataset.objectUrl);
+    delete preview.dataset.objectUrl;
+  }
+}
+
+function updateMediaPreview(row) {
+  const preview = row.querySelector('[data-image-preview]');
+  if (!preview) return;
+  clearMediaPreview(row);
+  const file = selectedFile(row);
+  const address = row.querySelector('[data-url]')?.value.trim();
+  const saved = row.dataset.fileId ? '/media/' + row.dataset.fileId : '';
+  if (file) preview.dataset.objectUrl = URL.createObjectURL(file);
+  const source = preview.dataset.objectUrl || saved || (/^https:\/\//i.test(address ?? '') ? address : '');
+  const image = preview.querySelector('img');
+  if (source) image.src = source;
+  else image.removeAttribute('src');
+  preview.hidden = !source;
+  preview.querySelector('figcaption').textContent = file?.name || '';
+}
+
+function addMedia(item, focus = false, pickedFile) {
   if (attachments.children.length >= 12) {
-    $('form-error').textContent = 'حداکثر ۱۲ رسانه یا پیوند می‌توانی به هر مقاله اضافه کنی.';
+    $('media-error').textContent = 'حداکثر ۱۲ رسانه یا پیوند می‌توانی به هر مقاله اضافه کنی.';
     return;
   }
   const preset = kinds[item.kind];
@@ -58,19 +89,29 @@ function addMedia(item, focus = false) {
       <strong>${preset.label}</strong>
       <button class="chip" type="button" aria-label="برداشتن ${preset.label}" data-remove-media>برداشتن</button>
     </div>
-    <label for="media-label-${number}">${item.kind === 'image' ? 'توضیح عکس' : 'عنوان نمایشی'} <span class="optional">(اختیاری)</span></label>
-    <input id="media-label-${number}" data-label maxlength="160">
+    ${item.kind === 'image' ? '<figure class="image-preview" data-image-preview hidden><img alt="پیش‌نمایش عکس" referrerpolicy="no-referrer"><figcaption></figcaption></figure>' : ''}
+    ${item.kind === 'image' ? `
+    <input class="editor-file-input" id="media-file-${number}" data-file type="file" accept="${preset.accept}">
+    <label class="button secondary" for="media-file-${number}">${item.fileId || pickedFile ? 'جایگزینی عکس' : 'انتخاب عکس'}</label>` : preset.accept ? `
+    <label for="media-file-${number}">${item.fileId || pickedFile ? 'جایگزینی فایل' : 'بارگذاری فایل'}</label>
+    <input id="media-file-${number}" data-file type="file" accept="${preset.accept}">` : ''}
     ${item.fileId ? '' : `
     <label for="media-url-${number}">نشانی وب</label>
     <input id="media-url-${number}" data-url type="url" maxlength="2000" placeholder="https://">`}
-    ${preset.accept ? `
-    <label for="media-file-${number}">${item.fileId ? 'جایگزینی فایل' : 'بارگذاری فایل'}</label>
-    <input id="media-file-${number}" data-file type="file" accept="${preset.accept}">` : ''}`;
+    <label for="media-label-${number}">${item.kind === 'image' ? 'توضیح عکس' : 'عنوان نمایشی'} <span class="optional">(اختیاری)</span></label>
+    <input id="media-label-${number}" data-label dir="auto" maxlength="160">`;
   row.querySelector('[data-label]').value = item.label || '';
   const address = row.querySelector('[data-url]');
   if (address) address.value = item.url || '';
   const file = row.querySelector('[data-file]');
-  file?.addEventListener('change', () => { if (address) address.disabled = Boolean(file.files[0]); });
+  if (pickedFile) queuedFiles.set(row, pickedFile);
+  if (address) address.disabled = Boolean(pickedFile);
+  address?.addEventListener('change', () => updateMediaPreview(row));
+  file?.addEventListener('change', () => {
+    if (file.files[0]) queuedFiles.delete(row);
+    if (address) address.disabled = Boolean(selectedFile(row));
+    updateMediaPreview(row);
+  });
   if (item.fileId) {
     const current = document.createElement('a');
     current.className = 'saved-file';
@@ -81,12 +122,16 @@ function addMedia(item, focus = false) {
     row.append(current);
   }
   row.querySelector('[data-remove-media]').addEventListener('click', () => {
+    clearMediaPreview(row);
     row.remove();
     $('form-error').textContent = '';
+    $('media-error').textContent = '';
     document.querySelector('[data-add-media="' + item.kind + '"]').focus();
   });
   attachments.append(row);
-  if (focus) row.querySelector('[data-label]').focus();
+  updateMediaPreview(row);
+  if (focus) (address ?? row.querySelector('[data-label]')).focus();
+  return row;
 }
 
 async function openEditor(id) {
@@ -101,6 +146,7 @@ async function openEditor(id) {
     $('submit').textContent = original ? 'ذخیرهٔ تغییرات' : 'انتشار مقاله';
     for (const field of ['title', 'summary', 'body', 'category']) $(field).value = original?.[field] || '';
     $('form-error').textContent = '';
+    $('media-error').textContent = '';
     original?.media?.forEach(item => addMedia(item));
     editor.showModal();
   } catch (error) {
@@ -136,10 +182,10 @@ function buildArticleForm() {
     const kind = row.dataset.kind;
     const label = row.querySelector('[data-label]').value.trim();
     const url = row.querySelector('[data-url]')?.value.trim();
-    const file = row.querySelector('[data-file]')?.files[0];
+    const file = selectedFile(row);
     if (file) {
       bytes += file.size;
-      if (file.size > 12 * 1024 * 1024 || bytes > 24 * 1024 * 1024) throw new Error('اندازهٔ فایل‌ها از حد مجاز بیشتر است.');
+      if (file.size > maxFileBytes || bytes > maxArticleMediaBytes) throw new Error('اندازهٔ فایل‌ها از حد مجاز بیشتر است.');
       form.append('file-' + media.length, file);
       media.push({ kind, label });
     } else if (row.dataset.fileId) {
@@ -233,6 +279,27 @@ document.querySelectorAll('[data-close]').forEach(button => button.addEventListe
 }));
 document.querySelectorAll('[data-add-media]').forEach(button => button.addEventListener('click', () => addMedia({ kind: button.dataset.addMedia }, true)));
 document.querySelectorAll('[data-format]').forEach(button => button.addEventListener('click', () => formatBody(button.dataset.format)));
+$('editor-add-photo')?.addEventListener('click', () => $('quick-images').click());
+$('quick-images')?.addEventListener('change', event => {
+  const input = event.currentTarget;
+  const files = Array.from(input.files);
+  input.value = '';
+  if (!files.length) return;
+  $('media-error').textContent = '';
+  const existingBytes = [...attachments.children].reduce((sum, row) => sum + (selectedFile(row)?.size ?? 0), 0);
+  if (files.some(file => file.size > maxFileBytes) ||
+      existingBytes + files.reduce((total, file) => total + file.size, 0) > maxArticleMediaBytes) {
+    $('media-error').textContent = 'اندازهٔ عکس‌ها از حد مجاز بیشتر است.';
+    $('media-error').scrollIntoView({ block: 'center' });
+    return;
+  }
+  const first = files.map(file => addMedia({ kind: 'image' }, false, file)).find(Boolean);
+  (first ?? $('media-error')).scrollIntoView({ block: 'center' });
+});
+editor?.addEventListener('close', () => {
+  [...attachments.children].forEach(clearMediaPreview);
+  attachments.replaceChildren();
+});
 [editor, confirmation].forEach(dialog => dialog?.addEventListener('cancel', event => { if (busy) event.preventDefault(); }));
 $('article-form')?.addEventListener('submit', saveArticle);
 $('confirm-delete')?.addEventListener('click', deleteArticle);
@@ -240,6 +307,17 @@ const setupCode = $('setup-code');
 if (setupCode && location.hash) {
   setupCode.value = location.hash.slice(1);
   history.replaceState(null, '', location.pathname);
+}
+const passwordToggle = $('toggle-password');
+if (passwordToggle) {
+  passwordToggle.hidden = false;
+  passwordToggle.addEventListener('click', () => {
+    const password = $('password');
+    const reveal = password.type === 'password';
+    password.type = reveal ? 'text' : 'password';
+    passwordToggle.textContent = reveal ? 'پنهان کردن رمز' : 'نمایش رمز';
+    passwordToggle.setAttribute('aria-pressed', String(reveal));
+  });
 }
 const contents = document.querySelector('details.contents');
 if (contents) {

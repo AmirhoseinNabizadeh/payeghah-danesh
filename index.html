@@ -8,8 +8,8 @@
   <!-- CANONICAL -->
   <title><!-- TITLE --></title>
   <link rel="preload" href="/assets/vazirmatn.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/site.css?v=2.7.6">
-  <script src="/assets/dashboard.js?v=2.7.5" defer></script>
+  <link rel="stylesheet" href="/assets/site.css?v=2.7.7">
+  <script src="/assets/dashboard.js?v=2.7.7" defer></script>
 </head>
 <body>
   <a class="skip" href="#content">پرش به محتوا</a>
@@ -36,43 +36,59 @@
 
   <!-- ADMIN START -->
   <dialog id="editor" aria-labelledby="editor-title">
-    <div class="dialog-top">
+    <div class="dialog-top editor-top">
       <h2 id="editor-title">مقالهٔ تازه</h2>
       <button class="button secondary close" data-close="editor" type="button" aria-label="بستن فرم">×</button>
     </div>
     <form id="article-form">
-      <label for="title">عنوان</label>
-      <input id="title" name="title" maxlength="120" required autofocus>
-      <label for="summary">خلاصه <span class="optional">(اختیاری)</span></label>
-      <textarea id="summary" name="summary" maxlength="300" rows="2"></textarea>
-      <label for="category">دسته‌بندی</label>
-      <select id="category" name="category">
-        <option value="">انتخاب خودکار از روی عنوان و خلاصه</option>
-        <!-- CATEGORIES -->
-      </select>
-      <label for="body">متن مقاله</label>
-      <div class="tools" aria-label="قالب‌بندی متن">
-        <button class="chip" type="button" data-format="heading">تیتر</button>
-        <button class="chip" type="button" data-format="bold">پررنگ</button>
-        <button class="chip" type="button" data-format="list">فهرست</button>
-        <button class="chip" type="button" data-format="link">پیوند در متن</button>
-      </div>
-      <textarea id="body" name="body" dir="auto" maxlength="30000" rows="9" required></textarea>
-      <fieldset class="media-editor">
-        <legend>رسانه‌ها و پیوندها</legend>
-        <p class="help">فایل یا نشانی وب را وارد کن. اندازهٔ هر فایل حداکثر ۱۲ مگابایت و مجموع فایل‌های مقاله ۲۴ مگابایت است.</p>
-        <div class="tools" aria-label="افزودن رسانه">
-          <button class="chip" type="button" data-add-media="image">+ عکس</button>
-          <button class="chip" type="button" data-add-media="audio">+ صوت</button>
-          <button class="chip" type="button" data-add-media="video">+ ویدیو</button>
-          <button class="chip" type="button" data-add-media="link">+ پیوند</button>
+      <div class="editor-fields">
+        <div class="editor-field">
+          <label for="title">عنوان مقاله</label>
+          <input id="title" name="title" dir="auto" maxlength="120" required>
         </div>
-        <div id="media-items"></div>
-      </fieldset>
-      <p class="form-error" id="form-error" role="alert"></p>
-      <div class="actions">
-        <button class="button" id="submit" type="submit">انتشار مقاله</button>
-        <button class="button secondary" data-close="editor" type="button">انصراف</button>
+        <div class="editor-field editor-writing">
+          <label for="body">متن مقاله</label>
+          <div class="tools" aria-label="قالب‌بندی متن">
+            <button class="chip" type="button" data-format="heading">تیتر</button>
+            <button class="chip" type="button" data-format="bold">پررنگ</button>
+            <button class="chip" type="button" data-format="list">فهرست</button>
+            <button class="chip" type="button" data-format="link">پیوند در متن</button>
+            <button class="chip editor-media-link" type="button" id="editor-add-photo">افزودن عکس</button>
+          </div>
+          <textarea id="body" name="body" dir="auto" maxlength="30000" rows="9" required></textarea>
+        </div>
+        <div class="editor-field editor-metadata">
+          <div><label for="summary">خلاصه <span class="optional">(اختیاری)</span></label>
+          <textarea id="summary" name="summary" maxlength="300" rows="2"></textarea></div>
+          <div><label for="category">دسته‌بندی</label>
+          <select id="category" name="category">
+            <option value="">انتخاب خودکار از روی عنوان و خلاصه</option>
+            <!-- CATEGORIES -->
+          </select></div>
+        </div>
+        <fieldset class="media-editor" id="editor-media">
+          <legend>رسانه‌ها و پیوندها</legend>
+          <div class="editor-picker">
+            <input class="editor-file-input" id="quick-images" type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple>
+            <label class="button secondary" for="quick-images">انتخاب عکس از دستگاه</label>
+            <p class="help">حداکثر ۱۲ مگابایت برای هر فایل و ۲۴ مگابایت برای مجموع فایل‌ها</p>
+            <p class="form-error" id="media-error" role="alert"></p>
+          </div>
+          <div class="tools" aria-label="افزودن رسانه">
+            <button class="chip" type="button" data-add-media="image">عکس با نشانی وب</button>
+            <button class="chip" type="button" data-add-media="audio">+ صوت</button>
+            <button class="chip" type="button" data-add-media="video">+ ویدیو</button>
+            <button class="chip" type="button" data-add-media="link">+ پیوند</button>
+          </div>
+          <div id="media-items"></div>
+        </fieldset>
+      </div>
+      <div class="editor-footer">
+        <p class="form-error" id="form-error" role="alert"></p>
+        <div class="actions">
+          <button class="button" id="submit" type="submit">انتشار مقاله</button>
+          <button class="button secondary" data-close="editor" type="button">انصراف</button>
+        </div>
       </div>
     </form>
   </dialog>
