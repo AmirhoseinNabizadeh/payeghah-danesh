@@ -155,14 +155,21 @@ test('management writes require a valid session and same origin, or scoped agent
   assert.match(setup.headers.get('Set-Cookie'), /__Host-kb-session=.*HttpOnly; SameSite=Strict; Max-Age=28800; Secure/);
   assert.equal((await request('/setup')).headers.get('Location'), '/signin');
   const Cookie = setup.headers.get('Set-Cookie').split(';')[0];
+  const session = store.getWithMetadata('admin-session');
+  store.setJSON('admin-session', session.data.sessions[0], { onlyIfMatch: session.etag });
   assert.doesNotMatch(JSON.stringify(store.get('admin-credential')), /a strong secret/);
   assert.match(await (await request('/article/' + id, { headers: { Cookie } })).text(), /data-edit/);
+  const signIn = await request('/signin', { method: 'POST', headers: { Origin: origin }, body: new URLSearchParams({ username: 'admin', password }) });
+  assert.equal(signIn.status, 303);
+  const alternate = signIn.headers.get('Set-Cookie').split(';')[0];
+  for (const cookie of [Cookie, alternate]) {
+    assert.match(await (await request('/agent', { headers: { Cookie: cookie } })).text(), /data-new/);
+  }
   assert.equal((await request(api, { method: 'DELETE', headers: { Cookie } })).status, 403);
   assert.equal((await request(api, { method: 'DELETE', headers: { Cookie, Origin: origin } })).status, 200);
   assert.equal((await request('/signout', { method: 'POST', headers: { Cookie, Origin: origin } })).status, 303);
   assert.equal((await request(api + '/restore', { method: 'POST', headers: { Cookie, Origin: origin } })).status, 401);
-  const signIn = await request('/signin', { method: 'POST', headers: { Origin: origin }, body: new URLSearchParams({ username: 'admin', password }) });
-  assert.equal(signIn.status, 303);
+  assert.match(await (await request('/agent', { headers: { Cookie: alternate } })).text(), /data-new/);
 });
 
 test('other websites cannot send cross-origin mutations through a browser', async () => {
@@ -188,7 +195,7 @@ test('temporary admin access expires and is disabled by permanent setup', async 
   assert.equal(session.status, 303);
   const headers = { Cookie: session.headers.get('Set-Cookie').split(';')[0] };
   const temporary = store.getWithMetadata('admin-temporary-credential');
-  assert.ok(store.get('admin-session').expires <= temporary.data.expires);
+  assert.ok(store.get('admin-session').sessions[0].expires <= temporary.data.expires);
   store.setJSON('admin-temporary-credential', { ...temporary.data, expires: Date.now() - 1 }, { onlyIfMatch: temporary.etag });
   assert.equal((await signIn(username)).status, 401);
   store.setJSON('admin-credential', { username, salt, hash: '0'.repeat(128) }, { onlyIfNew: true });
