@@ -272,6 +272,59 @@ test('multipart uploads stay with article history and survive moving to trash', 
   assert.deepEqual((await (await visit(store, path)).json()).article.media, saved.media);
 });
 
+test('agents can publish uploaded images in their intended paragraphs in one request', async () => {
+  const store = openStore(':memory:');
+  const id = randomUUID();
+  const path = '/api/articles/' + id;
+  const token = 'b'.repeat(64);
+  const auth = createAuth({ agentHash: createHash('sha256').update(token).digest('hex') });
+  const headers = { Authorization: 'Bearer ' + token };
+  const body = [
+    '![عکس شاخص](upload:file-0)',
+    'مقدمهٔ مقاله',
+    '## روش محاسبه',
+    '![نمودار روش](upload:file-1)',
+    'شرح روش',
+  ].join('\n\n');
+  const media = [
+    { kind: 'image', label: 'توضیح عکس شاخص' },
+    { kind: 'image', label: 'توضیح نمودار' },
+  ];
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0Z8AAAAASUVORK5CYII=', 'base64');
+  const send = (articlePath, text, items = media) => {
+    const form = new FormData();
+    form.append('article', JSON.stringify({ ...article, body: text, media: items }));
+    form.append('file-0', new File([png], 'cover.png', { type: 'image/png' }));
+    if (items.length > 1) form.append('file-1', new File([png], 'chart.png', { type: 'image/png' }));
+    return handle(new Request(origin + articlePath, { method: 'POST', headers, body: form }), store, origin, auth);
+  };
+
+  const invalidPath = '/api/articles/' + randomUUID();
+  assert.equal((await send(invalidPath, body, media.slice(0, 1))).status, 400);
+  assert.equal((await send(invalidPath, body.replace('![نمودار روش]', 'توضیح ![نمودار روش]'))).status, 400);
+  assert.equal((await visit(store, invalidPath)).status, 404);
+
+  assert.equal((await send(path, body)).status, 200);
+  const { article: saved } = await (await visit(store, path)).json();
+  const [cover, chart] = saved.media.map(item => '/media/' + item.fileId);
+  assert.notEqual(cover, chart);
+  assert.equal(saved.body, body.replace('upload:file-0', cover).replace('upload:file-1', chart));
+  assert.equal((await visit(store, cover)).headers.get('Content-Type'), 'image/png');
+  assert.equal((await visit(store, chart)).headers.get('Content-Type'), 'image/png');
+
+  const page = await (await visit(store, '/article/' + id)).text();
+  const prose = page.slice(page.indexOf('<div class="prose">'));
+  const coverPosition = prose.indexOf('<img src="' + cover + '"');
+  const chartPosition = prose.indexOf('<img src="' + chart + '"');
+  const headingPosition = prose.indexOf('<h2 id="section-1">روش محاسبه</h2>');
+  assert.ok(coverPosition > 0 && coverPosition < prose.indexOf('<p>مقدمهٔ مقاله</p>'));
+  assert.ok(headingPosition > coverPosition && chartPosition > headingPosition && chartPosition < prose.indexOf('<p>شرح روش</p>'));
+  assert.match(prose, /<figcaption><span>توضیح نمودار<\/span>/);
+  assert.doesNotMatch(page, /id="media"|upload:file-/);
+  assert.equal((await send(path, body)).status, 200);
+  assert.deepEqual((await (await visit(store, path)).json()).article, saved);
+});
+
 test('deletion retries and revision restores preserve prior versions and original dates', async () => {
   const store = openStore(':memory:');
   const id = randomUUID();
